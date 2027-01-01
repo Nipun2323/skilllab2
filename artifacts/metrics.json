@@ -1,13 +1,13 @@
 {
-  "trained_at": "2027-01-01T07:15:01",
+  "trained_at": "2027-01-01T07:53:37",
   "city": "Bangalore",
   "data": {
     "users": 300,
     "days": 90,
-    "visits": 73857,
-    "transitions": 73483,
-    "train": 58879,
-    "test": 14604,
+    "visits": 73868,
+    "transitions": 73499,
+    "train": 58887,
+    "test": 14612,
     "locations": 45,
     "split": "temporal, test = days on/after 2026-11-12",
     "source": "simulated (see nextloc/simulate.py)"
@@ -15,67 +15,67 @@
   "selected": "Logistic regression (multinomial)",
   "results": [
     {
-      "top1": 0.047658175842235,
-      "top3": 0.1366064092029581,
-      "mrr": 0.15132936356929466,
-      "n": 14604,
+      "top1": 0.0474952094169176,
+      "top3": 0.13639474404598959,
+      "mrr": 0.151081842873552,
+      "n": 14612,
       "miheer_top3": 0.0,
       "name": "Global popularity (baseline)",
       "fit_seconds": 0.0
     },
     {
-      "top1": 0.11038071761161326,
-      "top3": 0.2641741988496302,
-      "mrr": 0.2536203791779928,
-      "n": 14604,
-      "miheer_top3": 0.5961538461538461,
+      "top1": 0.11073090610457159,
+      "top3": 0.2648508075554339,
+      "mrr": 0.2538573184344299,
+      "n": 14612,
+      "miheer_top3": 0.640625,
       "name": "Markov chain (global, 1st order)",
       "fit_seconds": 0.0
     },
     {
-      "top1": 0.5635442344563133,
-      "top3": 0.7567104902766365,
-      "mrr": 0.6814800192067614,
-      "n": 14604,
-      "miheer_top3": 0.75,
+      "top1": 0.5625513276758828,
+      "top3": 0.7599917875718587,
+      "mrr": 0.6821268171176496,
+      "n": 14612,
+      "miheer_top3": 0.84375,
       "name": "Personal Markov (1st order)",
       "fit_seconds": 0.0
     },
     {
-      "top1": 0.610586140783347,
-      "top3": 0.7919748014242673,
-      "mrr": 0.7185230414973507,
-      "n": 14604,
-      "miheer_top3": 0.7692307692307693,
+      "top1": 0.6096359156857377,
+      "top3": 0.7939364905557076,
+      "mrr": 0.7188115199920244,
+      "n": 14612,
+      "miheer_top3": 0.84375,
       "name": "Personal Markov + time context",
       "fit_seconds": 0.0
     },
     {
-      "top1": 0.696932347302109,
-      "top3": 0.8231991235278006,
-      "mrr": 0.7783101634618526,
-      "n": 14604,
-      "miheer_top3": 0.8076923076923077,
+      "top1": 0.7000410621407063,
+      "top3": 0.8248699698877635,
+      "mrr": 0.7805119599089655,
+      "n": 14612,
+      "miheer_top3": 0.890625,
       "name": "Logistic regression (multinomial)",
-      "fit_seconds": 21.5
+      "fit_seconds": 20.5
     },
     {
-      "top1": 0.6611202410298548,
-      "top3": 0.7954669953437414,
-      "mrr": 0.7461876627907198,
-      "n": 14604,
-      "miheer_top3": 0.8076923076923077,
+      "top1": 0.6616479605803449,
+      "top3": 0.7980427046263345,
+      "mrr": 0.7479697182708496,
+      "n": 14612,
+      "miheer_top3": 0.859375,
       "name": "Random forest",
-      "fit_seconds": 3.4
+      "fit_seconds": 3.5
     },
     {
-      "top1": 0.6403040262941659,
-      "top3": 0.8087510271158587,
-      "mrr": 0.745155254196242,
-      "n": 14604,
-      "miheer_top3": 0.7692307692307693,
+      "top1": 0.6392690938954284,
+      "top3": 0.8079660552970162,
+      "mrr": 0.7447631341196519,
+      "n": 14612,
+      "miheer_top3": 0.75,
       "name": "Gradient boosting (HistGradientBoosting)",
-      "fit_seconds": 121.0
+      "fit_seconds": 118.3
     }
   ]
 }

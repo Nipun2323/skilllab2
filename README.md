@@ -3,7 +3,8 @@
 A web app that predicts a user's **top 3 most likely next locations in Bangalore**, using a model
 trained on movement histories. You can type your current location or share your live (GPS)
 location. It has sign-in, a sample admin account and a sample user, **Miheer**, with 90 days of history.
-Miheer is a BMSCE student who lives near Vidyapeetha Circle; those are his two most visited places.
+Miheer is a BMSCE student who lives near Vidyapeetha Circle; his two most visited places are BMSCE (106 visits)
+and Vidyapeetha Circle (87).
 
 ## Quick start
 
@@ -113,7 +114,9 @@ Each simulated person has a persona (IT professional, student or business), a ho
 distance (gravity model), favourite spots, weekly habits (for example gym on Mon/Wed/Fri), weekend style, and random
 exploration (3–12% of trips). Miheer is user #1, with a fixed routine: he lives near **Vidyapeetha Circle** (Banashankari), studies at
 **BMS College of Engineering (BMSCE)**, goes to Gandhi Bazaar after college on Tue/Thu, and Lalbagh on Sunday
-mornings. His two most visited places are Vidyapeetha Circle (home) and BMSCE.
+mornings. He steps out for lunch near college on most weekdays and has labs on most Saturday mornings, so his
+two most visited places are **BMSCE (106 visits)** and **Vidyapeetha Circle (87)**, far ahead of Gandhi Bazaar (52).
+On the map, the three most visited places carry a ★ label with their visit count.
 
 **The accuracy numbers below measure how well each model recovers those simulated routines. They are not accuracy
 on real people.** Real data would score lower. To use real data, replace the CSV with rows of
@@ -131,13 +134,13 @@ Each training example is "user is at *A*, came from *B*, leaving at time *t*: wh
 
 | Model | Top-1 | **Top-3** | MRR |
 |---|---|---|---|
-| Global popularity (baseline) | 4.8% | 13.7% | 0.151 |
-| Markov chain, global 1st order | 11.0% | 26.4% | 0.254 |
-| Personal Markov, 1st order | 56.4% | 75.7% | 0.681 |
-| Personal Markov + time context | 61.1% | 79.2% | 0.719 |
-| **Logistic regression (selected)** | **69.7%** | **82.3%** | **0.778** |
-| Random forest | 66.1% | 79.6% | 0.746 |
-| Gradient boosting (HistGB) | 64.0% | 80.9% | 0.745 |
+| Global popularity (baseline) | 4.7% | 13.6% | 0.151 |
+| Markov chain, global 1st order | 11.1% | 26.5% | 0.254 |
+| Personal Markov, 1st order | 56.3% | 76.0% | 0.682 |
+| Personal Markov + time context | 61.0% | 79.4% | 0.719 |
+| **Logistic regression (selected)** | **70.0%** | **82.5%** | **0.781** |
+| Random forest | 66.2% | 79.8% | 0.748 |
+| Gradient boosting (HistGB) | 63.9% | 80.8% | 0.745 |
 
 The model with the best top-3 accuracy is refit on all data and saved to `artifacts/model.joblib`.
 The admin panel shows the live numbers from `artifacts/metrics.json`.
