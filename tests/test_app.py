@@ -37,16 +37,16 @@ def test_bad_password(client):
 def test_miheer_predicts_top3(client):
     _login(client, "miheer", "Miheer@123")
     tok = _csrf(client, "/")
-    hsr = L.BY_NAME["hsr layout"].id
-    r = client.post("/api/predict", json={"location_id": hsr, "when": "2026-12-01T08:45"},
+    home = L.BY_NAME["vidyapeetha circle"].id
+    r = client.post("/api/predict", json={"location_id": home, "when": "2026-12-01T08:00"},
                     headers={"X-CSRF-Token": tok})
     data = r.get_json()
     assert r.status_code == 200, data
     assert len(data["predictions"]) == 3
     assert data["history_visits"] > 100
-    # Weekday morning at home: Miheer's workplace should be the top guess.
-    assert data["predictions"][0]["name"] == "Embassy Tech Village (ORR)"
-    assert all(p["id"] != hsr for p in data["predictions"])
+    # Weekday morning at home: Miheer's college should be the top guess.
+    assert data["predictions"][0]["name"] == "BMS College of Engineering (BMSCE)"
+    assert all(p["id"] != home for p in data["predictions"])
 
 
 def test_gps_snaps_and_rejects_outside(client):
@@ -89,14 +89,21 @@ def test_register_and_checkin(client):
 
 
 def test_weekday_habit(client):
-    """Miheer goes to Koramangala after work on Tue/Thu, home on other weekdays."""
+    """Miheer goes to Gandhi Bazaar after college on Tue/Thu, home on other weekdays."""
     _login(client, "miheer", "Miheer@123")
     h = {"X-CSRF-Token": _csrf(client, "/")}
-    work = L.BY_NAME["embassy tech village (orr)"].id
-    tue = client.post("/api/predict", json={"location_id": work, "when": "2026-12-01T18:20"}, headers=h).get_json()
-    wed = client.post("/api/predict", json={"location_id": work, "when": "2026-12-02T18:20"}, headers=h).get_json()
-    assert tue["predictions"][0]["name"] == "Koramangala 5th Block"
-    assert wed["predictions"][0]["name"] == "HSR Layout"
+    college = L.BY_NAME["bms college of engineering (bmsce)"].id
+    tue = client.post("/api/predict", json={"location_id": college, "when": "2026-12-01T16:10"}, headers=h).get_json()
+    wed = client.post("/api/predict", json={"location_id": college, "when": "2026-12-02T16:10"}, headers=h).get_json()
+    assert tue["predictions"][0]["name"] == "Gandhi Bazaar"
+    assert wed["predictions"][0]["name"] == "Vidyapeetha Circle"
+
+
+def test_miheer_top_two_places():
+    import pandas as pd
+    v = pd.read_csv(L.__file__.replace("nextloc/locations.py", "data/miheer_sample_visits.csv"))
+    top2 = [L.LOCATIONS[i].name for i in v["location_id"].value_counts().index[:2]]
+    assert set(top2) == {"BMS College of Engineering (BMSCE)", "Vidyapeetha Circle"}
 
 
 def test_tests_do_not_touch_real_db(client):

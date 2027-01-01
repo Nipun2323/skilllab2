@@ -78,6 +78,12 @@ _RAW = [
     ("KSR Bengaluru City Station (Majestic)", TRANSIT, 12.9781, 77.5695, "Central"),
     ("Manipal Hospital (Old Airport Rd)", HEALTH, 12.9583, 77.6487, "East"),
     ("ISKCON Temple Rajajinagar", WORSHIP, 13.0098, 77.5511, "West"),
+    # South Bangalore additions (appended so existing ids stay stable).
+    # BMSCE: Bull Temple Road, Basavanagudi (Wikipedia gives 12.94 N, 77.57 E rounded).
+    ("BMS College of Engineering (BMSCE)", EDUCATION, 12.9412, 77.5655, "South"),
+    # Vidyapeetha Circle: OpenStreetMap bus-stop node at 12.93552, 77.56051.
+    ("Vidyapeetha Circle", RESIDENTIAL, 12.9355, 77.5605, "South"),
+    ("Gandhi Bazaar", FOOD, 12.9447, 77.5716, "South"),
 ]
 
 LOCATIONS: list[Location] = [

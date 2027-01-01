@@ -7,5 +7,6 @@ flask>=3.0
 streamlit>=1.40
 streamlit-js-eval>=1.0
 folium>=0.17
+requests>=2.31
 streamlit-folium>=0.22
 pytest>=8

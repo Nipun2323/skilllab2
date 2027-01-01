@@ -5,3 +5,4 @@ instance/
 data/bangalore_visits.csv
 data/people.json
 .pytest_cache/
+.streamlit/secrets.toml

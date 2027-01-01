@@ -3,6 +3,7 @@
 A web app that predicts a user's **top 3 most likely next locations in Bangalore**, using a model
 trained on movement histories. You can type your current location or share your live (GPS)
 location. It has sign-in, a sample admin account and a sample user, **Miheer**, with 90 days of history.
+Miheer is a BMSCE student who lives near Vidyapeetha Circle; those are his two most visited places.
 
 ## Quick start
 
@@ -34,10 +35,39 @@ If the form says **"This file does not exist"**, the Repository or Branch field 
 
 Run the Streamlit version locally with `streamlit run streamlit_app.py`.
 
+### Optional secrets: GitHub saving and Google Maps
+
+In Streamlit Cloud, open your app → **Settings → Secrets** and paste (see `.streamlit/secrets.toml.example`):
+
+```toml
+GITHUB_TOKEN = "github_pat_..."        # saves check-ins and location events to GitHub
+GOOGLE_MAPS_API_KEY = "AIza..."        # Google Maps as the base map
+```
+
+**GitHub saving (`GITHUB_TOKEN`).** Create a *fine-grained personal access token* on GitHub (Settings → Developer
+settings → Fine-grained tokens) with access to **only this repository** and the permission **Contents: Read and
+write**. With it, every check-in and every location entered for a prediction (typed or live) is appended within
+seconds to CSV files on the **`live-data` branch**, in `data/live/`:
+
+- `visits.csv`: check-ins (user, place, the place's coordinates, time, typed or live GPS)
+- `location_events.csv`: every location entered for a prediction, with the top-3 result
+- `users.csv`: accounts, **only if the repo is private** (it contains password hashes)
+
+When the app restarts (Streamlit Cloud resets its disk), it reloads these files, so history survives.
+It writes to `live-data`, not `main`, because Streamlit Cloud restarts the app on every commit to the branch it
+runs from. For privacy, it stores the matched Bangalore place, never your raw GPS coordinates. The repo is
+public, so anyone can read these files unless you make it private.
+
+**Google Maps (`GOOGLE_MAPS_API_KEY`).** Uses Google's official Map Tiles API. In Google Cloud, create a project with
+billing enabled, enable **Map Tiles API**, create an API key and restrict it to the Map Tiles API and your app's
+address. Google bills usage beyond its free allowance. Without a key, the map uses a free street map (Esri), with
+OpenStreetMap as an alternative.
+
 ### Live map (Streamlit)
 The Predict page has an interactive map with layers you can switch on and off: **visited places** (sized by visit
 count), **recent trail** (your last 8 visits in order), **you are here** (the snapped place, plus your raw GPS point and
-its accuracy circle), and the **top-3 predictions** with probabilities. The history pages show the visited-places map.
+its accuracy circle), and the **top-3 predictions** with probabilities. A ⛶ button opens it full screen. The history
+pages show the visited-places map, and all tables refresh by themselves every 5 seconds.
 Live location refreshes when you click "Refresh my location". It doesn't track you continuously.
 
 On Streamlit Cloud, the SQLite database resets whenever the app restarts or goes to sleep. The admin account and
@@ -52,7 +82,7 @@ Run the tests with `pytest -q`.
 - **Sign in / sign up.** Passwords are hashed (Werkzeug PBKDF2), sessions are cookie-based, and every POST is CSRF-protected.
   Admins get an admin panel; normal users don't.
 - **Two ways to give your location.**
-  1. *Enter location*: an autocomplete list of 42 Bangalore places.
+  1. *Enter location*: an autocomplete list of 45 Bangalore places.
   2. *Use live location*: the browser asks permission, then the GPS fix is snapped to the nearest known place.
      Fixes outside Bangalore, or more than 3 km from any known place, are rejected with a clear message.
 - **Top-3 prediction**, with probability, distance, how often *you* made that trip, and a map (Leaflet + OpenStreetMap).
@@ -64,11 +94,12 @@ Run the tests with `pytest -q`.
 
 ### Data (read this first)
 There is **no public, verifiable dataset of individual movement traces for Bangalore**, so the training data is
-**simulated** (`nextloc/simulate.py`): 300 people × 90 days, 74k visits, 42 real Bangalore places at approximate coordinates.
+**simulated** (`nextloc/simulate.py`): 300 people × 90 days, 74k visits, 45 real Bangalore places at approximate coordinates.
 Each simulated person has a persona (IT professional, student or business), a home, a workplace or college chosen by
 distance (gravity model), favourite spots, weekly habits (for example gym on Mon/Wed/Fri), weekend style, and random
-exploration (3–12% of trips). Miheer is user #1, with a fixed routine: lives in HSR Layout, works at Embassy Tech Village
-on the ORR, goes to Koramangala 5th Block on Tue/Thu evenings, and Cubbon Park on Sunday mornings.
+exploration (3–12% of trips). Miheer is user #1, with a fixed routine: he lives near **Vidyapeetha Circle** (Banashankari), studies at
+**BMS College of Engineering (BMSCE)**, goes to Gandhi Bazaar after college on Tue/Thu, and Lalbagh on Sunday
+mornings. His two most visited places are Vidyapeetha Circle (home) and BMSCE.
 
 **The accuracy numbers below measure how well each model recovers those simulated routines. They are not accuracy
 on real people.** Real data would score lower. To use real data, replace the CSV with rows of
@@ -86,24 +117,24 @@ Each training example is "user is at *A*, came from *B*, leaving at time *t*: wh
 
 | Model | Top-1 | **Top-3** | MRR |
 |---|---|---|---|
-| Global popularity (baseline) | 4.5% | 13.5% | 0.156 |
-| Markov chain, global 1st order | 11.0% | 27.1% | 0.259 |
-| Personal Markov, 1st order | 55.9% | 76.5% | 0.684 |
-| Personal Markov + time context | 61.3% | 80.0% | 0.725 |
-| **Logistic regression (selected)** | **70.2%** | **83.3%** | **0.785** |
-| Random forest | 66.4% | 79.2% | 0.748 |
-| Gradient boosting (HistGB) | 64.7% | 81.6% | 0.752 |
+| Global popularity (baseline) | 4.8% | 13.7% | 0.151 |
+| Markov chain, global 1st order | 11.0% | 26.4% | 0.254 |
+| Personal Markov, 1st order | 56.4% | 75.7% | 0.681 |
+| Personal Markov + time context | 61.1% | 79.2% | 0.719 |
+| **Logistic regression (selected)** | **69.7%** | **82.3%** | **0.778** |
+| Random forest | 66.1% | 79.6% | 0.746 |
+| Gradient boosting (HistGB) | 64.0% | 80.9% | 0.745 |
 
 The model with the best top-3 accuracy is refit on all data and saved to `artifacts/model.joblib`.
 The admin panel shows the live numbers from `artifacts/metrics.json`.
 
 Why logistic regression beats the tree models: the personal-history features line up one-to-one with the classes
 ("P(user goes to place k)" → class k). A linear model uses that alignment directly, while trees have to learn it with
-many splits across 42 classes.
+many splits across 45 classes.
 
 ### Limitations
 - Simulated data (see above). Miheer's own test set is only ~56 trips, so his per-user score moves a few points between runs.
-- Predictions cover 42 places only. Anywhere else is snapped to the nearest of them, or rejected if it's more than 3 km away.
+- Predictions cover 45 places only. Anywhere else is snapped to the nearest of them, or rejected if it's more than 3 km away.
 - Live location needs HTTPS or `localhost` (a browser rule). On a LAN IP over plain HTTP, use "Enter location".
 - The map needs internet access to load Leaflet and the OpenStreetMap tiles. Predictions work without it.
 
@@ -112,7 +143,9 @@ many splits across 42 classes.
 nextloc/      locations.py (places), simulate.py (data), features.py, models.py, train.py, predictor.py, service.py
 streamlit_app.py   Streamlit version of the app (same model, accounts and data)
 mapview.py         interactive map (folium/Leaflet) used by the Streamlit app
-webapp/       app.py (Flask routes), db.py (SQLite), seed.py (admin + Miheer), templates/, static/
+google_tiles.py    Google Maps base tiles (Map Tiles API), used when GOOGLE_MAPS_API_KEY is set
+ui_style.py        styling for the Streamlit app
+webapp/       app.py (Flask routes), db.py (SQLite), seed.py (admin + Miheer), ghsync.py (GitHub saving), templates/, static/
 artifacts/    model.joblib, metrics.json
 data/         miheer_sample_visits.csv (the full simulated CSV is regenerated by training)
 tests/        pytest suite
