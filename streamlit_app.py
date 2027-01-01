@@ -1,4 +1,4 @@
-"""NextStop Bangalore: Streamlit version of the web app.
+"""Syncromove: Streamlit version of the web app.
 
 Deploy on Streamlit Community Cloud with main file path: streamlit_app.py
 Run locally:  streamlit run streamlit_app.py
@@ -29,7 +29,7 @@ from nextloc.predictor import Predictor
 from nextloc.service import now_ist, predict_for_user, resolve_location
 from webapp import db, ghsync, seed
 
-st.set_page_config(page_title="NextStop Bangalore", page_icon="📍", layout="wide")
+st.set_page_config(page_title="Syncromove", page_icon="🌌", layout="wide")
 st.markdown(ui.CSS, unsafe_allow_html=True)
 
 LOC_NAMES = [l.name for l in LOCATIONS]
@@ -91,7 +91,7 @@ def visit_list(uid: int) -> list[dict]:
 
 def show_map(visits, current=None, info=None, preds=None, key="map", height=520):
     url, _err = google_tiles_url()
-    m = build_map(visits, current, info, preds, google_tiles_url=url)
+    m = build_map(visits, current, info, preds, google_tiles_url=url, carto_key=google_tiles.carto_key())
     st_folium(m, key=key, height=height, center=m.ns_center, zoom=m.ns_zoom,
               use_container_width=True, returned_objects=[])
 
@@ -108,26 +108,28 @@ def auth_page():
     st.write("")
     left, right = st.columns([1.1, 1], gap="large")
     with left:
-        st.markdown("""
-        <div class="ns-auth-brand">
-          <div class="ns-brand"><span class="dot"></span>NextStop</div>
-          <h1>Where will you go next in Bangalore?</h1>
-          <p style="opacity:.9">A machine-learning model that learns your routine and predicts your
-             three most likely next stops.</p>
-          <ul>
-            <li>📍 Type your location or share your live location</li>
-            <li>🧠 Personal predictions from your own visit history</li>
-            <li>🗺️ Live map of where you've been and where you're heading</li>
-            <li>🔒 Sign-in with separate user and admin views</li>
-          </ul>
+        st.markdown(f"""
+        <div class="sm-auth">
+          <div class="art">{ui.skyline_svg()}</div>
+          <div style="position:relative">
+            <div class="sm-brand">{ui.LOGO}Syncromove</div>
+            <span class="sm-eyebrow">✦ Shape your routine</span>
+            <h1>Built for the<br>way you move.</h1>
+            <p>Syncromove learns your routine in Bangalore and predicts the three places you're most
+               likely to head to next, from a typed location or your live position.</p>
+            <div class="sm-feature"><i>📍</i>Type a place or share your live location</div>
+            <div class="sm-feature"><i>🧠</i>Personal predictions from your own history</div>
+            <div class="sm-feature"><i>🗺️</i>Live map of where you've been and where you're heading</div>
+          </div>
         </div>""", unsafe_allow_html=True)
     with right:
+        st.markdown(ui.section("Welcome back", "Sign in to see where you're heading next."), unsafe_allow_html=True)
         sign_in, sign_up = st.tabs(["Sign in", "Create account"])
         with sign_in:
             with st.form("login"):
                 username = st.text_input("Username")
                 password = st.text_input("Password", type="password")
-                if st.form_submit_button("Sign in", type="primary", width="stretch"):
+                if st.form_submit_button("Sign in  →", type="primary", width="stretch"):
                     u = db.get_user(conn(), username)
                     if u and check_password_hash(u["password_hash"], password):
                         st.session_state.uid = u["id"]
@@ -143,7 +145,7 @@ def auth_page():
                 name = st.text_input("Full name")
                 username = st.text_input("Username (3-30 letters or digits)")
                 password = st.text_input("Password (min 8 characters)", type="password")
-                if st.form_submit_button("Create account", type="primary", width="stretch"):
+                if st.form_submit_button("Create account  →", type="primary", width="stretch"):
                     username = username.strip().lower()
                     if not re.fullmatch(r"[a-z0-9]{3,30}", username):
                         st.error("Username: 3-30 letters or digits.")
@@ -212,9 +214,10 @@ def predict_page(user):
     me = target["id"] == user["id"]
     st.markdown(ui.hero(f"Hi {user['full_name'].split()[0]}, where to next?" if me
                         else f"Where will {target['full_name']} go next?",
-                        "Tell us where you are. The model ranks the three places you're most likely to head to.",
+                        "Tell Syncromove where you are. It ranks the three places you're most likely to head to next.",
                         [f"🧠 {load_predictor().model_name}", f"📍 {len(rows)} visits", f"🗺️ {len(counts)} places"]
-                        + ([f"⭐ Most visited: {', '.join(top)}"] if top else [])), unsafe_allow_html=True)
+                        + ([f"⭐ Most visited: {', '.join(top)}"] if top else []),
+                        accent="where to next?" if me else "go next?"), unsafe_allow_html=True)
     if len(rows) < 5:
         st.info("Little history so far, so predictions lean on what people in Bangalore usually do. "
                 "Check in at the places you visit and they'll become personal.")
@@ -241,7 +244,7 @@ def predict_page(user):
                 when = dt.datetime.combine(day, tm)
             save = me and st.toggle("Save this location to my history", value=True,
                                     help="Adds a check-in, so your predictions and the saved data stay up to date.")
-            go = st.button("🔮 Predict my next location", type="primary", width="stretch")
+            go = st.button("Predict my next location  →", type="primary", width="stretch")
 
     def resolve():
         if gps:
@@ -271,6 +274,10 @@ def predict_page(user):
             if save:  # after predicting, so the prediction uses the history *before* this check-in
                 save_checkin(user, loc, "live GPS" if info["mode"] == "gps" else "typed")
             st.session_state.last_result = (loc, info, res, when, target["id"])
+            st.toast(f"Top pick: **{preds[0]['name']}** ({preds[0]['probability']:.0%})", icon="🔮")
+            if save:
+                st.toast(f"Saved: you're at {loc.name}" + (" · syncing to GitHub" if github_store().enabled else ""),
+                         icon="📍")
         except ValueError as e:
             left.error(str(e))
             st.session_state.pop("last_result", None)
@@ -279,18 +286,19 @@ def predict_page(user):
         st.markdown(ui.section("Top 3 next locations"), unsafe_allow_html=True)
         result = st.session_state.get("last_result")
         if not result or result[4] != target["id"]:
-            st.markdown('<div class="ns-empty">🔮<br><b>No prediction yet</b><br>'
-                        'Enter a location or share your live location, then press Predict.</div>',
+            st.markdown(ui.empty("🔮", "No prediction yet",
+                                 "Enter a location or share your live location, then press Predict."),
                         unsafe_allow_html=True)
         else:
             loc, info, res, when, _ = result
-            st.markdown("".join(ui.prediction_card(i, p) for i, p in enumerate(res["predictions"], 1)),
-                        unsafe_allow_html=True)
+            st.markdown(ui.predictions(res["predictions"]), unsafe_allow_html=True)
             where = (f"live location → matched to {loc.name} ({info['snapped_km']} km away)"
                      if info["mode"] == "gps" else loc.name)
             st.caption(f"From {where} · {when:%a %d %b %Y, %H:%M} IST"
                        + (f" · came from {res['previous']}" if res["previous"] else "")
                        + f" · based on {res['history_visits']} past visits")
+            if st.button("ℹ️ Why these places?", key="why"):
+                why_dialog(target, loc, res, when)
 
     st.markdown(ui.section("Live map"), unsafe_allow_html=True)
     st.caption("Visited places (bigger = more visits), your position and the predicted next stops. "
@@ -306,6 +314,23 @@ def predict_page(user):
         except ValueError:
             cur, cur_info = None, None
         show_map(visits, cur, cur_info, key="map_pre")
+
+
+@st.dialog("Why these places?")
+def why_dialog(target, loc, res, when):
+    """Pop-up explaining a prediction from the user's own history."""
+    rows = conn().execute("SELECT location_id FROM visits WHERE user_id=? ORDER BY arrival", (target["id"],)).fetchall()
+    seq = [r["location_id"] for r in rows]
+    after = Counter(b for a, b in zip(seq, seq[1:]) if a == loc.id)
+    total = sum(after.values())
+    st.markdown(f"**{load_predictor().model_name}** looked at where you are (**{loc.name}**), the time "
+                f"(**{when:%A %H:%M}**), where you came from, and {target['full_name'].split()[0]}'s own history.")
+    for i, p in enumerate(res["predictions"], 1):
+        n = after.get(p["id"], 0)
+        habit = (f"you went here next **{n} of {total}** times you left {loc.name}" if total
+                 else "no trips from here in your history yet, so this leans on what people in Bangalore do")
+        st.markdown(f"**{i}. {p['name']}** · {p['probability']:.0%}  \n{habit}; {p['distance_km']} km away.")
+    st.caption("Probabilities are the model's estimate for this day and time; they add up to 100% across all 45 places.")
 
 
 # ---------------------------------------------------------------- tables
@@ -354,14 +379,13 @@ def history_view(target, key: str):
         st.info("No visits yet. Check in from the Predict page.")
         return
     first, last = rows[0]["arrival"][:10], rows[-1]["arrival"][:16]
-    top2 = [LOCATIONS[i].name for i, _ in counts.most_common(2)]
     st.markdown(ui.tiles([("Visits", f"{len(rows)}", f"since {first}"),
                           ("Places", f"{len(counts)}", "distinct locations"),
-                          ("Most visited", top2[0], f"{counts.most_common(1)[0][1]} visits"),
-                          ("2nd most visited", top2[1] if len(top2) > 1 else "-",
-                           f"{counts.most_common(2)[1][1]} visits" if len(top2) > 1 else ""),
-                          ("Last check-in", LOCATIONS[rows[-1]["location_id"]].name, last)]),
+                          ("Last check-in", last[11:], LOCATIONS[rows[-1]["location_id"]].name + " · " + last[:10])]),
                 unsafe_allow_html=True)
+    st.markdown(ui.section("Most visited", "Your top places as stops on one route; bigger stop = more visits."),
+                unsafe_allow_html=True)
+    st.markdown(ui.journey([(LOCATIONS[i].name, c) for i, c in counts.most_common(6)]), unsafe_allow_html=True)
     show_map(visit_list(target["id"]), key=f"map_hist_{key}", height=440)
 
     @st.fragment(run_every=REFRESH)
@@ -377,7 +401,8 @@ def history_view(target, key: str):
 
 
 def my_history_page(user):
-    st.markdown(ui.hero(f"{user['full_name']}'s history", "Everywhere you've checked in, updated live."),
+    st.markdown(ui.hero(f"{user['full_name']}'s history", "Everywhere you've checked in, updated live.",
+                        eyebrow="Your journey", accent="history"),
                 unsafe_allow_html=True)
     history_view(user, "me")
 
@@ -389,7 +414,8 @@ def selected_top3() -> float:
 
 
 def admin_page():
-    st.markdown(ui.hero("Admin dashboard", "Accounts, live activity, model performance and saved data."),
+    st.markdown(ui.hero("Admin dashboard", "Accounts, live activity, model performance and saved data.",
+                        eyebrow="Control room", accent="dashboard"),
                 unsafe_allow_html=True)
     store = github_store()
 
@@ -421,7 +447,7 @@ def admin_page():
                                      FROM predictions p JOIN users u ON u.id = p.user_id
                                      ORDER BY p.id DESC LIMIT 100""").fetchall()
             if not rows:
-                st.markdown('<div class="ns-empty">No predictions yet. They appear here the moment someone asks.</div>',
+                st.markdown(ui.empty("⚡", "No predictions yet", "They appear here the moment someone asks."),
                             unsafe_allow_html=True)
             else:
                 df = pd.DataFrame([{
@@ -467,7 +493,8 @@ def admin_page():
         m = load_predictor().metrics
         if m:
             d = m["data"]
-            st.markdown(ui.tiles([("Selected model", m["selected"].split(" (")[0], "best top-3 accuracy"),
+            best = next(r for r in m["results"] if r["name"] == m["selected"])
+            st.markdown(ui.tiles([("Top-3 accuracy", f"{best['top3']:.1%}", m["selected"].split(" (")[0] + " · selected"),
                                   ("Training data", f"{d['users']} × {d['days']}", "users × days (simulated)"),
                                   ("Transitions", f"{d['transitions']:,}", f"{d['train']:,} train / {d['test']:,} test"),
                                   ("Places", str(d["locations"]), m["city"])]), unsafe_allow_html=True)
@@ -514,8 +541,11 @@ def admin_page():
             st.success("Google Maps base map is on.")
         elif gerr:
             st.error(gerr)
+        elif google_tiles.carto_key():
+            st.success("Voyager base map (Google-like style, by CARTO) is on.")
         else:
-            st.info("Using the free street map. Add a `GOOGLE_MAPS_API_KEY` secret to switch to Google Maps.")
+            st.info("Using the free Esri street map. For a Google-Maps look add a free `CARTO_API_KEY` "
+                    "(carto.com/basemaps/apikey), or a `GOOGLE_MAPS_API_KEY` for Google Maps itself.")
 
 
 # ---------------------------------------------------------------- main
@@ -528,8 +558,8 @@ def main():
     if st.session_state.get("page") not in pages:
         st.session_state.page = pages[0]
     with st.sidebar:
-        st.markdown('<div class="ns-brand"><span class="dot"></span>NextStop</div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="ns-user">Signed in as<br><b>{ui.esc(user["full_name"])}</b>'
+        st.markdown(f'<div class="sm-brand">{ui.LOGO}Syncromove</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sm-user">Signed in as<br><b>{ui.esc(user["full_name"])}</b>'
                     f'{" · admin" if user["role"] == "admin" else ""}</div>', unsafe_allow_html=True)
         page = st.radio("Go to", pages, key="page",
                         format_func=lambda p: {"Predict": "🔮  Predict", "My history": "🧭  My history",

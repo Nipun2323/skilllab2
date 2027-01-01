@@ -28,7 +28,7 @@ def test_miheer_predicts_and_checks_in(app):
     assert not app.exception
     _login(app, "miheer", "Miheer@123")
     assert not app.exception, app.exception
-    assert "Hi Miheer, where to next?" in _html(app)
+    assert "Hi Miheer, <span>where to next?</span>" in _html(app)
     next(s for s in app.selectbox if s.label == "Location").set_value("Vidyapeetha Circle")
     next(r for r in app.radio if r.label == "Predict for").set_value("Pick a day & time")
     app.run()
@@ -36,8 +36,10 @@ def test_miheer_predicts_and_checks_in(app):
     app.time_input[0].set_value(dt.time(8, 0))
     next(b for b in app.button if "Predict my next location" in b.label).click().run()
     assert not app.exception, app.exception
-    assert 'class="rank" style="background:#0f766e">1</div><div class="body"><div class="name">' \
-           'BMS College of Engineering (BMSCE)' in _html(app)
+    page = _html(app)
+    first = page.index('class="rank"')
+    assert ">01</div><div class=\"body\"><div class=\"name\">BMS College of Engineering (BMSCE)" in page[first:first + 300]
+    assert any("BMS College" in t.value for t in app.toast)  # pop-up notification
     # "Save this location to my history" is on by default, so a check-in was recorded
     from webapp import db
     c = db.connect()
@@ -54,5 +56,5 @@ def test_admin_page(app):
     _login(app, "admin", "Admin@123")
     assert not app.exception, app.exception
     html = _html(app)
-    assert "Admin dashboard" in html and "Model top-3 accuracy" in html
+    assert "Admin <span>dashboard</span>" in html and "Model top-3 accuracy" in html
     assert any(t.label.endswith("Saved data") for t in app.tabs)

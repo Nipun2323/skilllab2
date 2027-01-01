@@ -1,4 +1,4 @@
-# NextStop Bangalore: next-location prediction
+# Syncromove: next-location prediction
 
 A web app that predicts a user's **top 3 most likely next locations in Bangalore**, using a model
 trained on movement histories. You can type your current location or share your live (GPS)
@@ -35,6 +35,13 @@ If the form says **"This file does not exist"**, the Repository or Branch field 
 
 Run the Streamlit version locally with `streamlit run streamlit_app.py`.
 
+### Look and feel
+
+Dark "night city" theme (`ui_style.py`): original skyline artwork with an animated route, open stat strips and a
+ranked 01/02/03 prediction list instead of boxed cards, a route line of your most visited places, hover glows,
+pop-in animations, toast notifications after each prediction and a **Why these places?** pop-up that explains the
+top 3 from your own history.
+
 ### Optional secrets: GitHub saving and Google Maps
 
 In Streamlit Cloud, open your app → **Settings → Secrets** and paste (see `.streamlit/secrets.toml.example`):
@@ -42,6 +49,7 @@ In Streamlit Cloud, open your app → **Settings → Secrets** and paste (see `.
 ```toml
 GITHUB_TOKEN = "github_pat_..."        # saves check-ins and location events to GitHub
 GOOGLE_MAPS_API_KEY = "AIza..."        # Google Maps as the base map
+CARTO_API_KEY = "..."                  # or: free Google-like "Voyager" map by CARTO
 ```
 
 **GitHub saving (`GITHUB_TOKEN`).** Create a *fine-grained personal access token* on GitHub (Settings → Developer
@@ -60,8 +68,14 @@ public, so anyone can read these files unless you make it private.
 
 **Google Maps (`GOOGLE_MAPS_API_KEY`).** Uses Google's official Map Tiles API. In Google Cloud, create a project with
 billing enabled, enable **Map Tiles API**, create an API key and restrict it to the Map Tiles API and your app's
-address. Google bills usage beyond its free allowance. Without a key, the map uses a free street map (Esri), with
-OpenStreetMap as an alternative.
+address. Google bills usage beyond its free allowance.
+
+**Google-like map for free (`CARTO_API_KEY`).** CARTO's *Voyager* style looks close to Google Maps. Since September
+2026 CARTO requires a key for it; the key is free (up to 5M tile requests a month for non-commercial use) and arrives
+by e-mail from https://carto.com/basemaps/apikey. Keep the "© OpenStreetMap contributors, © CARTO" credit visible.
+
+Base map order: Google Maps if `GOOGLE_MAPS_API_KEY` is set, else Voyager if `CARTO_API_KEY` is set, else the
+free Esri street map. OpenStreetMap is always available in the map's layer switcher.
 
 ### Live map (Streamlit)
 The Predict page has an interactive map with layers you can switch on and off: **visited places** (sized by visit

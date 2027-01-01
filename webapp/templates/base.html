@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}NextStop Bangalore{% endblock %}</title>
+  <title>{% block title %}Syncromove{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   {% block head %}{% endblock %}
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="{{ url_for('dashboard') }}"><span class="dot"></span>NextStop <small>Bangalore</small></a>
+    <a class="brand" href="{{ url_for('dashboard') }}"><span class="dot"></span>Syncromove <small>Bangalore</small></a>
     {% if user %}
     <nav>
       <a href="{{ url_for('dashboard') }}">Predict</a>

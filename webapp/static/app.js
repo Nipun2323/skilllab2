@@ -1,5 +1,5 @@
 (() => {
-  const cfg = window.NEXTSTOP;
+  const cfg = window.SYNCROMOVE;
   const $ = (s) => document.querySelector(s);
   const byName = new Map(cfg.locations.map((l) => [l.name.toLowerCase(), l]));
   let mode = "manual";

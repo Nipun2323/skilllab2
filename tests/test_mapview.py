@@ -25,3 +25,13 @@ def test_google_tiles_layer_used_when_given():
 def test_map_without_history():
     html = build_map([]).get_root().render()
     assert "Visited places" not in html
+
+
+def test_base_layer_priority():
+    g = "https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=s&key=k"
+    both = build_map([], google_tiles_url=g, carto_key="ck").get_root().render()
+    assert "Google Maps" in both and "voyager" in both and "ck" in both
+    carto_only = build_map([], carto_key="ck").get_root().render()
+    assert "voyager" in carto_only and "Google Maps" not in carto_only
+    none = build_map([]).get_root().render()
+    assert "voyager" not in none and "World_Street_Map" in none
