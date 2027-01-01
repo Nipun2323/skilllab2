@@ -1,5 +1,5 @@
 {
-  "trained_at": "2027-01-01T06:07:42",
+  "trained_at": "2027-01-01T06:11:50",
   "city": "Bangalore",
   "data": {
     "users": 300,
@@ -51,31 +51,31 @@
       "fit_seconds": 0.0
     },
     {
-      "top1": 0.6581260647359455,
-      "top3": 0.8322998296422487,
-      "mrr": 0.7630202652400163,
-      "n": 14675,
-      "miheer_top3": 0.8035714285714286,
-      "name": "Logistic regression (multinomial)",
-      "fit_seconds": 17.0
-    },
-    {
-      "top1": 0.6507666098807495,
-      "top3": 0.8290289608177172,
-      "mrr": 0.7558815421071907,
+      "top1": 0.7021465076660988,
+      "top3": 0.8331856899488926,
+      "mrr": 0.7847772277315526,
       "n": 14675,
       "miheer_top3": 0.7857142857142857,
-      "name": "Random forest",
-      "fit_seconds": 3.1
+      "name": "Logistic regression (multinomial)",
+      "fit_seconds": 22.1
     },
     {
-      "top1": 0.6115161839863714,
-      "top3": 0.8077683134582624,
-      "mrr": 0.7306757258185873,
+      "top1": 0.6640545144804089,
+      "top3": 0.7918909710391823,
+      "mrr": 0.7478228217905549,
       "n": 14675,
-      "miheer_top3": 0.6607142857142857,
+      "miheer_top3": 0.7678571428571429,
+      "name": "Random forest",
+      "fit_seconds": 3.6
+    },
+    {
+      "top1": 0.6468143100511073,
+      "top3": 0.8157410562180579,
+      "mrr": 0.7523081810284384,
+      "n": 14675,
+      "miheer_top3": 0.75,
       "name": "Gradient boosting (HistGradientBoosting)",
-      "fit_seconds": 81.1
+      "fit_seconds": 118.5
     }
   ]
 }

@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS predictions (
 """
 
 
-def connect(path: Path = DB_PATH) -> sqlite3.Connection:
+def connect(path: Path | None = None) -> sqlite3.Connection:
+    path = path or DB_PATH  # resolved at call time so tests can point DB_PATH elsewhere
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row

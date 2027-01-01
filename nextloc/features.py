@@ -67,6 +67,7 @@ class Profile:
     def __init__(self):
         self.T = np.zeros((N, N))                       # cur -> next
         self.Ttb = np.zeros((2, N_BUCKETS, N, N))       # weekend, bucket, cur -> next
+        self.Tdow = np.zeros((7, N, N))                 # weekday, cur -> next (weekly habits)
         self.V = np.zeros(N)                            # next-location frequency
 
     def add(self, tr: pd.DataFrame) -> "Profile":
@@ -74,6 +75,7 @@ class Profile:
         w, b = tr["weekend"].to_numpy(), tr["bucket"].to_numpy()
         np.add.at(self.T, (c, n), 1)
         np.add.at(self.Ttb, (w, b, c, n), 1)
+        np.add.at(self.Tdow, (tr["dow"].to_numpy(), c, n), 1)
         np.add.at(self.V, n, 1)
         return self
 
@@ -94,7 +96,8 @@ def _norm(m: np.ndarray) -> np.ndarray:
 def build_features(rows: pd.DataFrame, profiles: dict[str, Profile], loo: bool = False,
                    cold_start_frac: float = 0.0, rng: np.random.Generator | None = None) -> np.ndarray:
     """Feature matrix. Columns: cur, prev, hour_sin, hour_cos, dow, weekend, bucket,
-    log1p(n from cur), log1p(n from cur in slot), P_user(.|cur) [N], P_user(.|cur, slot) [N], P_user(.) [N].
+    log1p(n from cur), log1p(n from cur in slot), log1p(n from cur on weekday),
+    P_user(.|cur) [N], P_user(.|cur, slot) [N], P_user(.|cur, weekday) [N], P_user(.) [N].
 
     loo=True removes each row's own transition from its user's counts (training rows),
     so the model never sees its own label inside the personal features.
@@ -102,8 +105,10 @@ def build_features(rows: pd.DataFrame, profiles: dict[str, Profile], loo: bool =
     n = len(rows)
     cur = rows["cur_loc"].to_numpy()
     w, b = rows["weekend"].to_numpy(), rows["bucket"].to_numpy()
+    dow = rows["dow"].to_numpy()
     t_cur = np.zeros((n, N))
     t_slot = np.zeros((n, N))
+    t_dow = np.zeros((n, N))
     v = np.zeros((n, N))
     empty = Profile()
     users = rows["user_id"].to_numpy()
@@ -112,27 +117,30 @@ def build_features(rows: pd.DataFrame, profiles: dict[str, Profile], loo: bool =
         p = profiles.get(uid, empty)
         t_cur[idx] = p.T[cur[idx]]
         t_slot[idx] = p.Ttb[w[idx], b[idx], cur[idx]]
+        t_dow[idx] = p.Tdow[dow[idx], cur[idx]]
         v[idx] = p.V
     if loo:
         nxt = rows["next_loc"].to_numpy()
         ar = np.arange(n)
         t_cur[ar, nxt] -= 1
         t_slot[ar, nxt] -= 1
+        t_dow[ar, nxt] -= 1
         v[ar, nxt] -= 1
     if cold_start_frac > 0:
         rng = rng or np.random.default_rng(0)
         mask = rng.random(n) < cold_start_frac
-        t_cur[mask] = t_slot[mask] = v[mask] = 0
+        t_cur[mask] = t_slot[mask] = t_dow[mask] = v[mask] = 0
     n_cur = t_cur.sum(1, keepdims=True)
     n_slot = t_slot.sum(1, keepdims=True)
+    n_dow = t_dow.sum(1, keepdims=True)
     hour = rows["hour"].to_numpy()
     ctx = np.column_stack([
         cur, rows["prev_loc"].to_numpy(),
         np.sin(2 * np.pi * hour / 24), np.cos(2 * np.pi * hour / 24),
         rows["dow"].to_numpy(), w, b,
-        np.log1p(n_cur), np.log1p(n_slot),
+        np.log1p(n_cur), np.log1p(n_slot), np.log1p(n_dow),
     ])
-    return np.hstack([ctx, _norm(t_cur), _norm(t_slot), _norm(v)])
+    return np.hstack([ctx, _norm(t_cur), _norm(t_slot), _norm(t_dow), _norm(v)])
 
 
 CATEGORICAL_COLUMNS = [0, 1]  # cur_loc, prev_loc

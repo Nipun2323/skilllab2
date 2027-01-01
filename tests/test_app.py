@@ -86,3 +86,19 @@ def test_register_and_checkin(client):
     # cold-start user still gets 3 predictions
     r = client.post("/api/predict", json={"location": "Indiranagar"}, headers={"X-CSRF-Token": tok})
     assert len(r.get_json()["predictions"]) == 3
+
+
+def test_weekday_habit(client):
+    """Miheer goes to Koramangala after work on Tue/Thu, home on other weekdays."""
+    _login(client, "miheer", "Miheer@123")
+    h = {"X-CSRF-Token": _csrf(client, "/")}
+    work = L.BY_NAME["embassy tech village (orr)"].id
+    tue = client.post("/api/predict", json={"location_id": work, "when": "2026-12-01T18:20"}, headers=h).get_json()
+    wed = client.post("/api/predict", json={"location_id": work, "when": "2026-12-02T18:20"}, headers=h).get_json()
+    assert tue["predictions"][0]["name"] == "Koramangala 5th Block"
+    assert wed["predictions"][0]["name"] == "HSR Layout"
+
+
+def test_tests_do_not_touch_real_db(client):
+    from webapp import db
+    assert "instance" not in str(db.DB_PATH)
