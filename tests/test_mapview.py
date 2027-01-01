@@ -11,8 +11,15 @@ def test_map_has_all_layers():
     html = build_map(visits, work, {"gps": [12.934, 77.69], "accuracy": 35}, preds).get_root().render()
     for layer in ("Visited places (2)", "Recent trail", "You are here", "Predicted next (top 3)"):
         assert layer in html
-    assert "1. Koramangala 5th Block (60%)" in html
+    assert "1. Koramangala 5th Block · 60%" in html
+    assert "Fullscreen" in html or "fullscreen" in html
     assert "GPS accuracy" in html
+
+
+def test_google_tiles_layer_used_when_given():
+    html = build_map([], google_tiles_url="https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=s&key=k") \
+        .get_root().render()
+    assert "Google Maps" in html and "tile.googleapis.com" in html
 
 
 def test_map_without_history():

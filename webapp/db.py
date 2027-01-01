@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS predictions (
 def connect(path: Path | None = None) -> sqlite3.Connection:
     path = path or DB_PATH  # resolved at call time so tests can point DB_PATH elsewhere
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
+    # check_same_thread=False: Streamlit fragments may rerun on a different thread than the one that connected
+    conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
@@ -84,12 +85,12 @@ def last_visits(conn, uid: int, n: int = 2):
         "SELECT * FROM visits WHERE user_id = ? ORDER BY arrival DESC LIMIT ?", (uid, n)).fetchall()
 
 
-def check_in(conn, uid: int, location_id: int, when: str) -> None:
+def check_in(conn, uid: int, location_id: int, when: str, source: str = "checkin") -> None:
     last = last_visits(conn, uid, 1)
     if last and last[0]["location_id"] == location_id and last[0]["departure"] is None:
         return  # already here
     if last and last[0]["departure"] is None:
         conn.execute("UPDATE visits SET departure = ? WHERE id = ?", (when, last[0]["id"]))
-    conn.execute("INSERT INTO visits (user_id, location_id, arrival, source) VALUES (?, ?, ?, 'checkin')",
-                 (uid, location_id, when))
+    conn.execute("INSERT INTO visits (user_id, location_id, arrival, source) VALUES (?, ?, ?, ?)",
+                 (uid, location_id, when, source))
     conn.commit()

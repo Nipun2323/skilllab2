@@ -88,23 +88,24 @@ def random_person(rng, idx: int) -> Person:
 
 
 def miheer() -> Person:
-    """The sample user. Lives in HSR Layout, works on the Outer Ring Road."""
+    """The sample user: a BMSCE student who lives near Vidyapeetha Circle (Banashankari).
+    His two most visited places are home (Vidyapeetha Circle) and college (BMSCE)."""
     n = L.BY_NAME
     return Person(
         user_id="miheer",
         name="Miheer",
-        persona="it_professional",
-        home=n["hsr layout"].id,
-        anchor=n["embassy tech village (orr)"].id,
-        food=[n["koramangala 5th block"].id, n["indiranagar 100ft road"].id, n["bellandur"].id],
-        leisure=[n["cubbon park"].id, n["lalbagh botanical garden"].id],
-        malls=[n["nexus koramangala (forum)"].id, n["phoenix marketcity"].id],
-        evening_days={1, 3},  # Tue, Thu
-        evening_place=n["koramangala 5th block"].id,
-        lunch_out_p=0.25,
+        persona="student",
+        home=n["vidyapeetha circle"].id,
+        anchor=n["bms college of engineering (bmsce)"].id,
+        food=[n["gandhi bazaar"].id, n["vv puram food street"].id, n["jayanagar"].id],
+        leisure=[n["lalbagh botanical garden"].id, n["cubbon park"].id],
+        malls=[n["nexus koramangala (forum)"].id, n["mantri square mall"].id],
+        evening_days={1, 3},  # Tue, Thu: Gandhi Bazaar with friends after college
+        evening_place=n["gandhi bazaar"].id,
+        lunch_out_p=0.2,
         explore_p=0.05,
         weekend_style="social",
-        extra={"sunday_morning": n["cubbon park"].id},
+        extra={"sunday_morning": n["lalbagh botanical garden"].id},
     )
 
 
