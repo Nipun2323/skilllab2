@@ -1,0 +1,81 @@
+{
+  "trained_at": "2027-01-01T06:11:50",
+  "city": "Bangalore",
+  "data": {
+    "users": 300,
+    "days": 90,
+    "visits": 74340,
+    "transitions": 73962,
+    "train": 59287,
+    "test": 14675,
+    "locations": 42,
+    "split": "temporal, test = days on/after 2026-11-12",
+    "source": "simulated (see nextloc/simulate.py)"
+  },
+  "selected": "Logistic regression (multinomial)",
+  "results": [
+    {
+      "top1": 0.04531516183986371,
+      "top3": 0.13492333901192505,
+      "mrr": 0.15645975272484952,
+      "n": 14675,
+      "miheer_top3": 0.0,
+      "name": "Global popularity (baseline)",
+      "fit_seconds": 0.0
+    },
+    {
+      "top1": 0.10991482112436116,
+      "top3": 0.2708688245315162,
+      "mrr": 0.25851320648846604,
+      "n": 14675,
+      "miheer_top3": 0.32142857142857145,
+      "name": "Markov chain (global, 1st order)",
+      "fit_seconds": 0.0
+    },
+    {
+      "top1": 0.5591822827938672,
+      "top3": 0.7653833049403748,
+      "mrr": 0.6836919472907929,
+      "n": 14675,
+      "miheer_top3": 0.6964285714285714,
+      "name": "Personal Markov (1st order)",
+      "fit_seconds": 0.0
+    },
+    {
+      "top1": 0.613015332197615,
+      "top3": 0.8,
+      "mrr": 0.7245086610691105,
+      "n": 14675,
+      "miheer_top3": 0.7142857142857143,
+      "name": "Personal Markov + time context",
+      "fit_seconds": 0.0
+    },
+    {
+      "top1": 0.7021465076660988,
+      "top3": 0.8331856899488926,
+      "mrr": 0.7847772277315526,
+      "n": 14675,
+      "miheer_top3": 0.7857142857142857,
+      "name": "Logistic regression (multinomial)",
+      "fit_seconds": 22.1
+    },
+    {
+      "top1": 0.6640545144804089,
+      "top3": 0.7918909710391823,
+      "mrr": 0.7478228217905549,
+      "n": 14675,
+      "miheer_top3": 0.7678571428571429,
+      "name": "Random forest",
+      "fit_seconds": 3.6
+    },
+    {
+      "top1": 0.6468143100511073,
+      "top3": 0.8157410562180579,
+      "mrr": 0.7523081810284384,
+      "n": 14675,
+      "miheer_top3": 0.75,
+      "name": "Gradient boosting (HistGradientBoosting)",
+      "fit_seconds": 118.5
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+import re
+
+import pytest
+
+from nextloc import locations as L
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    from webapp import db
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "app.db")
+    from webapp.app import create_app
+    app = create_app(testing=True)
+    with app.test_client() as c:
+        yield c
+
+
+def _csrf(client, path="/login"):
+    html = client.get(path).get_data(as_text=True)
+    return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
+
+
+def _login(client, username, password):
+    tok = _csrf(client)
+    return client.post("/login", data={"username": username, "password": password, "csrf_token": tok})
+
+
+def test_requires_login(client):
+    assert client.get("/").status_code == 302
+
+
+def test_bad_password(client):
+    r = _login(client, "admin", "nope")
+    assert "Wrong username or password" in r.get_data(as_text=True)
+
+
+def test_miheer_predicts_top3(client):
+    _login(client, "miheer", "Miheer@123")
+    tok = _csrf(client, "/")
+    hsr = L.BY_NAME["hsr layout"].id
+    r = client.post("/api/predict", json={"location_id": hsr, "when": "2026-12-01T08:45"},
+                    headers={"X-CSRF-Token": tok})
+    data = r.get_json()
+    assert r.status_code == 200, data
+    assert len(data["predictions"]) == 3
+    assert data["history_visits"] > 100
+    # Weekday morning at home: Miheer's workplace should be the top guess.
+    assert data["predictions"][0]["name"] == "Embassy Tech Village (ORR)"
+    assert all(p["id"] != hsr for p in data["predictions"])
+
+
+def test_gps_snaps_and_rejects_outside(client):
+    _login(client, "miheer", "Miheer@123")
+    tok = _csrf(client, "/")
+    h = {"X-CSRF-Token": tok}
+    r = client.post("/api/predict", json={"lat": 12.9355, "lng": 77.6250}, headers=h)  # ~Koramangala
+    assert r.get_json()["current"]["name"] == "Koramangala"
+    r = client.post("/api/predict", json={"lat": 19.07, "lng": 72.87}, headers=h)  # Mumbai
+    assert r.status_code == 400 and "outside Bangalore" in r.get_json()["error"]
+
+
+def test_csrf_enforced(client):
+    _login(client, "miheer", "Miheer@123")
+    r = client.post("/api/predict", json={"location_id": 0})
+    assert r.status_code == 400
+
+
+def test_admin_access(client):
+    _login(client, "miheer", "Miheer@123")
+    assert client.get("/admin").status_code == 403
+    client.post("/logout", data={"csrf_token": _csrf(client, "/")})
+    _login(client, "admin", "Admin@123")
+    page = client.get("/admin").get_data(as_text=True)
+    assert "miheer" in page and "Model comparison" in page
+    assert client.get("/admin/user/miheer").status_code == 200
+
+
+def test_register_and_checkin(client):
+    tok = _csrf(client, "/register")
+    r = client.post("/register", data={"username": "asha1", "full_name": "Asha", "password": "password123",
+                                       "csrf_token": tok})
+    assert r.status_code == 302
+    tok = _csrf(client, "/")
+    r = client.post("/api/checkin", json={"location": "Indiranagar"}, headers={"X-CSRF-Token": tok})
+    assert r.get_json()["ok"]
+    # cold-start user still gets 3 predictions
+    r = client.post("/api/predict", json={"location": "Indiranagar"}, headers={"X-CSRF-Token": tok})
+    assert len(r.get_json()["predictions"]) == 3
+
+
+def test_weekday_habit(client):
+    """Miheer goes to Koramangala after work on Tue/Thu, home on other weekdays."""
+    _login(client, "miheer", "Miheer@123")
+    h = {"X-CSRF-Token": _csrf(client, "/")}
+    work = L.BY_NAME["embassy tech village (orr)"].id
+    tue = client.post("/api/predict", json={"location_id": work, "when": "2026-12-01T18:20"}, headers=h).get_json()
+    wed = client.post("/api/predict", json={"location_id": work, "when": "2026-12-02T18:20"}, headers=h).get_json()
+    assert tue["predictions"][0]["name"] == "Koramangala 5th Block"
+    assert wed["predictions"][0]["name"] == "HSR Layout"
+
+
+def test_tests_do_not_touch_real_db(client):
+    from webapp import db
+    assert "instance" not in str(db.DB_PATH)

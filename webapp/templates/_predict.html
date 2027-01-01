@@ -1,0 +1,50 @@
+{# Prediction widget. Needs: locations, target_username (or None for self) #}
+<div class="grid">
+  <section class="card">
+    <h2>Where are you now?</h2>
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="manual" type="button">Enter location</button>
+      <button class="tab" data-tab="gps" type="button">Use live location</button>
+    </div>
+    <div class="tabpane" data-pane="manual">
+      <label>Location
+        <input id="loc-input" list="loc-list" placeholder="Start typing, e.g. Koramangala" autocomplete="off">
+      </label>
+      <datalist id="loc-list">
+        {% for l in locations %}<option value="{{ l.name }}">{{ l.area }} · {{ l.category|replace('_',' ') }}</option>{% endfor %}
+      </datalist>
+    </div>
+    <div class="tabpane hidden" data-pane="gps">
+      <p class="muted small">Your browser will ask for permission. The fix is snapped to the nearest of the
+        {{ locations|length }} Bangalore places the model knows (within 3 km).</p>
+      <button id="gps-btn" type="button" class="secondary">Get my location</button>
+      <p id="gps-status" class="small"></p>
+    </div>
+    <label class="when">Predict for
+      <select id="when-mode"><option value="now">Right now (IST)</option><option value="custom">A specific day &amp; time</option></select>
+    </label>
+    <input id="when-input" type="datetime-local" class="hidden">
+    <div class="actions">
+      <button id="predict-btn" class="primary" type="button">Predict next location</button>
+      {% if not target_username %}<button id="checkin-btn" class="ghost" type="button" title="Save this place to your history">Check in here</button>{% endif %}
+    </div>
+    <p id="error" class="error hidden"></p>
+  </section>
+
+  <section class="card">
+    <h2>Top 3 next locations</h2>
+    <div id="results" class="results"><p class="muted">Enter a location or share your live location to see predictions.</p></div>
+    <p id="meta" class="muted small"></p>
+  </section>
+
+  <section class="card span2">
+    <div id="map" class="map"><p class="muted small map-fallback">Map loads from OpenStreetMap when you're online.</p></div>
+  </section>
+</div>
+<script>
+  window.NEXTSTOP = {
+    locations: {{ locations|tojson }},
+    csrf: {{ csrf_token|tojson }},
+    username: {{ (target_username or none)|tojson }}
+  };
+</script>
