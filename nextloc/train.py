@@ -72,7 +72,11 @@ def main():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--fast", action="store_true", help="smaller models, for quick checks")
     args = ap.parse_args()
+    run(args.users, args.days, args.seed, args.fast)
 
+
+def run(users: int = 300, days: int = 90, seed: int = 42, fast: bool = False) -> dict:
+    args = argparse.Namespace(users=users, days=days, seed=seed, fast=fast)
     DATA_DIR.mkdir(exist_ok=True)
     ARTIFACTS.mkdir(exist_ok=True)
 
@@ -126,6 +130,7 @@ def main():
     with open(ARTIFACTS / "metrics.json", "w") as f:
         json.dump(report, f, indent=2)
     print(f"Saved {ARTIFACTS / 'model.joblib'} and metrics.json")
+    return report
 
 
 if __name__ == "__main__":
