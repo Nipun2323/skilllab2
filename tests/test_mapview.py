@@ -1,0 +1,20 @@
+from mapview import build_map
+from nextloc.locations import BY_NAME
+
+
+def test_map_has_all_layers():
+    home, work = BY_NAME["hsr layout"], BY_NAME["embassy tech village (orr)"]
+    visits = [{"location_id": home.id, "arrival": "2026-11-01 08:00"},
+              {"location_id": work.id, "arrival": "2026-11-01 09:00"},
+              {"location_id": home.id, "arrival": "2026-11-01 19:00"}]
+    preds = [{"name": "Koramangala 5th Block", "lat": 12.9345, "lng": 77.6190, "probability": 0.6, "distance_km": 7.8}]
+    html = build_map(visits, work, {"gps": [12.934, 77.69], "accuracy": 35}, preds).get_root().render()
+    for layer in ("Visited places (2)", "Recent trail", "You are here", "Predicted next (top 3)"):
+        assert layer in html
+    assert "1. Koramangala 5th Block (60%)" in html
+    assert "GPS accuracy" in html
+
+
+def test_map_without_history():
+    html = build_map([]).get_root().render()
+    assert "Visited places" not in html

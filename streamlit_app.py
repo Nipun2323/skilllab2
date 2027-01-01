@@ -11,10 +11,11 @@ import re
 from collections import Counter
 
 import pandas as pd
-import pydeck as pdk
 import streamlit as st
+from streamlit_folium import st_folium
 from werkzeug.security import check_password_hash
 
+from mapview import build_map
 from nextloc.locations import LOCATIONS
 from nextloc.predictor import Predictor
 from nextloc.service import now_ist, predict_for_user, resolve_location
@@ -22,7 +23,6 @@ from webapp import db, seed
 
 st.set_page_config(page_title="NextStop Bangalore", page_icon="📍", layout="wide")
 
-RANK_COLORS = [[15, 118, 110], [46, 144, 250], [245, 158, 11]]
 LOC_NAMES = [l.name for l in LOCATIONS]
 
 
@@ -107,7 +107,8 @@ def get_live_location():
     """Ask the browser for GPS via streamlit-js-eval. Returns (lat, lng, accuracy) or None."""
     from streamlit_js_eval import get_geolocation
     st.session_state.geo_try = st.session_state.get("geo_try", 0)
-    if st.button("📡 Get my location"):
+    label = "🔄 Refresh my location" if st.session_state.get("geo") else "📡 Get my location"
+    if st.button(label):
         st.session_state.geo_try += 1
         st.session_state.pop("geo", None)
     if st.session_state.geo_try and "geo" not in st.session_state:
@@ -127,36 +128,17 @@ def get_live_location():
         return None
     c = res["coords"]
     st.success(f"Got it: {c['latitude']:.5f}, {c['longitude']:.5f} (±{round(c['accuracy'] or 0)} m)")
-    return c["latitude"], c["longitude"]
+    return c["latitude"], c["longitude"], c.get("accuracy")
 
 
-def draw_map(current, info, preds):
-    pts = [{"name": f"You: {current.name}", "lat": current.lat, "lng": current.lng,
-            "color": [27, 31, 36], "r": 260}]
-    lines = []
-    for i, p in enumerate(preds):
-        pts.append({"name": f"{i + 1}. {p['name']} ({p['probability']:.0%})", "lat": p["lat"], "lng": p["lng"],
-                    "color": RANK_COLORS[i], "r": 220})
-        lines.append({"from": [current.lng, current.lat], "to": [p["lng"], p["lat"]], "color": RANK_COLORS[i],
-                      "w": 5 - i})
-    if info.get("gps"):
-        pts.append({"name": "GPS fix", "lat": info["gps"][0], "lng": info["gps"][1], "color": [180, 35, 24], "r": 120})
-    df = pd.DataFrame(pts)
-    view = pdk.data_utils.compute_view(df[["lng", "lat"]].values.tolist(), view_proportion=1)
-    view.zoom = min(view.zoom - 0.3, 13)
-    st.pydeck_chart(pdk.Deck(
-        initial_view_state=view,
-        layers=[
-            pdk.Layer("LineLayer", pd.DataFrame(lines), get_source_position="from", get_target_position="to",
-                      get_color="color", get_width="w"),
-            pdk.Layer("ScatterplotLayer", df, get_position=["lng", "lat"], get_fill_color="color",
-                      get_radius="r", pickable=True, stroked=True, get_line_color=[255, 255, 255],
-                      line_width_min_pixels=2),
-            pdk.Layer("TextLayer", df.iloc[:2], get_position=["lng", "lat"], get_text="name", get_size=14,
-                      get_color=[27, 31, 36], get_pixel_offset=[0, -22]),
-        ],
-        tooltip={"text": "{name}"},
-    ), height=440)
+def visit_list(uid: int) -> list[dict]:
+    rows = conn().execute("SELECT location_id, arrival FROM visits WHERE user_id=? ORDER BY arrival", (uid,))
+    return [dict(r) for r in rows]
+
+
+def show_map(visits, current=None, info=None, preds=None, key="map"):
+    st_folium(build_map(visits, current, info, preds), key=key, height=480, use_container_width=True,
+              returned_objects=[])
 
 
 def predict_page(user):
@@ -201,7 +183,9 @@ def predict_page(user):
 
     def resolve():
         if gps:
-            return resolve_location(lat=gps[0], lng=gps[1])
+            loc, info = resolve_location(lat=gps[0], lng=gps[1])
+            info["accuracy"] = gps[2]
+            return loc, info
         if mode == "Use live location":
             raise ValueError("Click “Get my location” first.")
         if not name:
@@ -223,7 +207,7 @@ def predict_page(user):
             conn().execute("INSERT INTO predictions (user_id, location_id, input_mode, predicted) VALUES (?,?,?,?)",
                            (target["id"], loc.id, info["mode"], json.dumps([p["id"] for p in res["predictions"]])))
             conn().commit()
-            st.session_state.last_result = (loc, info, res, when)
+            st.session_state.last_result = (loc, info, res, when, target["id"])
         except ValueError as e:
             left.error(str(e))
             st.session_state.pop("last_result", None)
@@ -231,10 +215,10 @@ def predict_page(user):
     with right:
         st.subheader("Top 3 next locations")
         result = st.session_state.get("last_result")
-        if not result:
+        if not result or result[4] != target["id"]:
             st.caption("Enter a location or share your live location to see predictions.")
         else:
-            loc, info, res, when = result
+            loc, info, res, when, _ = result
             for i, p in enumerate(res["predictions"]):
                 with st.container(border=True):
                     a, b = st.columns([3, 1])
@@ -249,9 +233,20 @@ def predict_page(user):
             st.caption(f"From {where} at {when:%Y-%m-%d %H:%M} IST"
                        + (f" · came from {res['previous']}" if res["previous"] else "")
                        + f" · {res['history_visits']} visits in history")
-    if st.session_state.get("last_result"):
-        loc, info, res, _ = st.session_state.last_result
-        draw_map(loc, info, res["predictions"])
+    st.subheader("Live map")
+    st.caption("Your visited places, recent trail, current position and the predicted next places. "
+               "Use the layer control (top right) to show or hide each one.")
+    visits = visit_list(target["id"])
+    result = st.session_state.get("last_result")
+    if result and result[4] == target["id"]:
+        loc, info, res, _, _ = result
+        show_map(visits, loc, info, res["predictions"], key="map_pred")
+    else:
+        try:  # show where the user is even before they click Predict
+            cur, cur_info = resolve() if (gps or name) else (None, None)
+        except ValueError:
+            cur, cur_info = None, None
+        show_map(visits, cur, cur_info, key="map_pre")
 
 
 # ---------------------------------------------------------------- history & admin
@@ -262,6 +257,7 @@ def history_view(target):
     if not rows:
         st.info("No visits yet.")
         return
+    show_map(visit_list(target["id"]), key=f"map_hist_{target['id']}")
     a, b = st.columns([1, 2], gap="large")
     top = Counter(r["location_id"] for r in rows).most_common(8)
     a.markdown("**Most visited**")
