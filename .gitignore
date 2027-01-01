@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+instance/
+data/bangalore_visits.csv
+data/people.json
+.pytest_cache/

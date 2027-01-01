@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin') }}">← All accounts</a></p>
+{% include "_history.html" %}
+<h2 class="section-title">Predict for {{ target.full_name }}</h2>
+{% set target_username = target.username %}
+{% include "_predict.html" %}
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

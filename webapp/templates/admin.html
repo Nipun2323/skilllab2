@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>Admin</h1>
+  <p class="muted">{{ users|length }} accounts · {{ n_pred }} predictions served</p>
+</div></div>
+
+<section class="card">
+  <h2>Accounts</h2>
+  <table class="table">
+    <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Visits</th><th>Last visit</th><th></th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr><td><code>{{ u.username }}</code></td><td>{{ u.full_name }}</td><td><span class="tag">{{ u.role }}</span></td>
+        <td>{{ u.n_visits }}</td><td>{{ (u.last_seen or '—')[:16] }}</td>
+        <td><a href="{{ url_for('admin_user', username=u.username) }}">View &amp; predict →</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if metrics %}
+<section class="card">
+  <h2>Model comparison</h2>
+  <p class="muted small">Trained {{ metrics.trained_at }} on {{ metrics.data.source }} data:
+    {{ metrics.data.users }} users × {{ metrics.data.days }} days, {{ metrics.data.transitions }} transitions,
+    {{ metrics.data.locations }} places in {{ metrics.city }}. Split: {{ metrics.data.split }}.
+    Selected: <strong>{{ metrics.selected }}</strong> (best top-3 accuracy).</p>
+  <table class="table">
+    <thead><tr><th>Model</th><th>Top-1</th><th>Top-3</th><th>MRR</th><th>Miheer top-3</th><th>Fit time</th></tr></thead>
+    <tbody>
+    {% for r in metrics.results %}
+      <tr class="{{ 'best' if r.name == metrics.selected }}"><td>{{ r.name }}</td>
+        <td>{{ '%.1f'|format(r.top1*100) }}%</td><td><strong>{{ '%.1f'|format(r.top3*100) }}%</strong></td>
+        <td>{{ '%.3f'|format(r.mrr) }}</td>
+        <td>{{ '%.1f'|format(r.miheer_top3*100) if r.miheer_top3 is not none else '—' }}%</td>
+        <td>{{ r.fit_seconds }}s</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

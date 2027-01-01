@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Hi {{ user.full_name.split(' ')[0] }}, where to next?</h1>
+    <p class="muted">Model: {{ model_name }} · {{ n_visits }} visits in your history
+      {% if last_loc %}· last check-in: <strong>{{ last_loc.name }}</strong>{% endif %}</p>
+  </div>
+</div>
+{% if n_visits < 5 %}
+<div class="flash info">You have little history, so predictions lean on what people in Bangalore usually do.
+  Check in at the places you visit and they'll become personal.</div>
+{% endif %}
+{% set target_username = none %}
+{% include "_predict.html" %}
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

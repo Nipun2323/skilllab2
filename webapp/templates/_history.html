@@ -1,0 +1,27 @@
+<div class="page-head"><div>
+  <h1>{{ target.full_name }}'s visit history</h1>
+  <p class="muted">{{ total }} visits recorded{% if visits %}, showing the latest {{ visits|length }}{% endif %}.</p>
+</div></div>
+<div class="grid">
+  <section class="card">
+    <h2>Most visited</h2>
+    {% if top %}
+    <ol class="toplist">
+      {% for loc, c in top %}<li><span>{{ loc.name }}</span><span class="muted">{{ c }}</span></li>{% endfor %}
+    </ol>
+    {% else %}<p class="muted">No visits yet.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Recent visits</h2>
+    <div class="scroll">
+    <table class="table">
+      <thead><tr><th>Place</th><th>Arrived</th><th>Left</th><th>Source</th></tr></thead>
+      <tbody>
+      {% for v in visits %}
+        <tr><td>{{ v.name }}</td><td>{{ v.arrival[:16] }}</td><td>{{ v.departure[:16] }}</td><td><span class="tag">{{ v.source }}</span></td></tr>
+      {% else %}<tr><td colspan="4" class="muted">Nothing yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+</div>
