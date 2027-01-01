@@ -10,19 +10,17 @@ import os
 import secrets
 from collections import Counter
 from functools import wraps
-from zoneinfo import ZoneInfo
 
 from flask import (Flask, abort, flash, g, jsonify, redirect, render_template, request, session,
                    url_for)
 from werkzeug.security import check_password_hash
 
-from nextloc.locations import LOCATIONS, find_by_name, in_bangalore, nearest
+from nextloc.locations import LOCATIONS
 from nextloc.predictor import Predictor
+from nextloc.service import now_ist, predict_for_user, resolve_location
 
 from . import db, seed
 
-IST = ZoneInfo("Asia/Kolkata")
-SNAP_RADIUS_KM = 3.0  # a GPS fix farther than this from every known place is rejected
 
 
 def _secret_key() -> str:
@@ -88,9 +86,6 @@ def create_app(testing: bool = False) -> Flask:
                 abort(403)
             return fn(*a, **kw)
         return wrapper
-
-    def now_ist() -> dt.datetime:
-        return dt.datetime.now(IST).replace(tzinfo=None, microsecond=0)
 
     def locations_json():
         return [{"id": l.id, "name": l.name, "category": l.category, "lat": l.lat, "lng": l.lng,
@@ -178,25 +173,8 @@ def create_app(testing: bool = False) -> Flask:
         return u
 
     def _resolve_location(payload):
-        """Returns (location, info dict) or raises ValueError with a user-facing message."""
-        if payload.get("lat") is not None and payload.get("lng") is not None:
-            lat, lng = float(payload["lat"]), float(payload["lng"])
-            if not in_bangalore(lat, lng):
-                raise ValueError("Your live location is outside Bangalore. This model only covers Bangalore.")
-            loc, km = nearest(lat, lng)
-            if km > SNAP_RADIUS_KM:
-                raise ValueError(f"You are {km:.1f} km from the nearest place the model knows ({loc.name}). "
-                                 "Pick your location from the list instead.")
-            return loc, {"mode": "gps", "snapped_km": round(km, 2), "gps": [lat, lng]}
-        if payload.get("location_id") is not None:
-            lid = int(payload["location_id"])
-            if not 0 <= lid < len(LOCATIONS):
-                raise ValueError("Unknown location.")
-            return LOCATIONS[lid], {"mode": "manual"}
-        loc = find_by_name(str(payload.get("location", "")))
-        if not loc:
-            raise ValueError("Location not recognised. Choose one of the Bangalore places in the list.")
-        return loc, {"mode": "manual"}
+        return resolve_location(lat=payload.get("lat"), lng=payload.get("lng"),
+                                location_id=payload.get("location_id"), name=payload.get("location"))
 
     @app.route("/api/predict", methods=["POST"])
     @login_required
@@ -213,22 +191,16 @@ def create_app(testing: bool = False) -> Flask:
                 when = dt.datetime.fromisoformat(payload["when"])
             except ValueError:
                 return jsonify({"error": "Bad date/time."}), 400
-        # previous location = most recent recorded place that is not the current one
-        prev = None
-        for r in db.last_visits(conn(), target["id"], 2):
-            if r["location_id"] != loc.id:
-                prev = r["location_id"]
-                break
-        hist = db.history_df(conn(), target["id"])
-        preds = predictor.top_k(target["username"], hist, loc.id, prev, when, k=3)
+        res = predict_for_user(conn(), predictor, target, loc, when)
+        preds = res["predictions"]
         conn().execute("INSERT INTO predictions (user_id, location_id, input_mode, predicted) VALUES (?,?,?,?)",
                        (target["id"], loc.id, info["mode"], json.dumps([p["id"] for p in preds])))
         conn().commit()
         return jsonify({
             "user": target["username"],
             "current": {"id": loc.id, "name": loc.name, "lat": loc.lat, "lng": loc.lng, **info},
-            "previous": LOCATIONS[prev].name if prev is not None else None,
-            "when": when.isoformat(sep=" "), "history_visits": int(len(hist)),
+            "previous": res["previous"],
+            "when": when.isoformat(sep=" "), "history_visits": res["history_visits"],
             "model": predictor.model_name, "predictions": preds,
         })
 
