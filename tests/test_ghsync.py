@@ -45,7 +45,7 @@ class FakeGitHub:
     def post(self, url, json=None, timeout=None):
         assert url.endswith("/git/refs")
         self.refs[json["ref"].rsplit("/", 1)[1]] = json["sha"]
-        return FakeResp(201, {})
+        return FakeResp(201, {"commit": {"html_url": f"https://github.com/o/r/commit/sha{self.commits}"}})
 
     def put(self, url, json=None, timeout=None):
         path = url.split("/contents/", 1)[1]
@@ -55,7 +55,7 @@ class FakeGitHub:
             return FakeResp(409)
         self.commits += 1
         self.files[key] = (base64.b64decode(json["content"]).decode(), f"sha{self.commits}")
-        return FakeResp(201, {})
+        return FakeResp(201, {"commit": {"html_url": f"https://github.com/o/r/commit/sha{self.commits}"}})
 
 
 def make_store(monkeypatch, private):
@@ -110,3 +110,13 @@ def test_private_repo_saves_accounts_and_restores(monkeypatch, tmp_path):
     assert ghsync.restore_into_db(store, c) == 1
     assert ghsync.restore_into_db(store, c) == 0  # idempotent
     assert c.execute("SELECT full_name FROM users WHERE username='asha'").fetchone()[0] == "Asha"
+
+
+def test_links_to_latest_commit(monkeypatch):
+    store, fake = make_store(monkeypatch, private=False)
+    store.append("visits", {"username": "miheer", "location_id": 42, "location": "BMS College of Engineering (BMSCE)",
+                            "lat": 12.94, "lng": 77.57, "arrival": "2027-01-01 09:00:00", "source": "typed"})
+    wait(store)
+    assert store.status.last_commit_url.endswith(f"/commit/sha{fake.commits}")
+    assert store.status.last_file == "visits.csv"
+    assert store.file_url("visits").endswith("/blob/live-data/data/live/visits.csv")

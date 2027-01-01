@@ -184,6 +184,22 @@ div[data-testid="stVerticalBlockBorderWrapper"][style*="border"]:hover, .stForm:
 iframe[title="streamlit_folium.st_folium"] { border-radius: 24px; border: 1px solid var(--sm-line);
   box-shadow: 0 24px 70px rgba(8,4,30,.65), 0 0 0 1px rgba(167,139,250,.15); animation: smFadeUp .6s ease both; }
 
+/* ---------- GitHub save status ---------- */
+.sm-gh { display:flex; gap:14px; align-items:flex-start; padding: 14px 0 16px; border-top: 1px solid var(--sm-line);
+  border-bottom: 1px solid var(--sm-line); animation: smFadeUp .45s ease both; }
+.sm-gh .dot { flex: 0 0 12px; height: 12px; border-radius: 50%; margin-top: 5px; }
+.sm-gh.ok .dot { background:#34d399; box-shadow: 0 0 0 4px rgba(52,211,153,.18), 0 0 14px #34d399; }
+.sm-gh.sync .dot { background:#fbbf24; animation: smTwinkle .6s ease-in-out infinite alternate; box-shadow: 0 0 14px #fbbf24; }
+.sm-gh.err .dot { background:#f87171; box-shadow: 0 0 14px #f87171; }
+.sm-gh.off .dot { background: transparent; border: 2px solid var(--sm-faint); }
+.sm-gh b { color:#fff; font: 600 .98rem 'Sora', sans-serif; }
+.sm-gh .d { color: var(--sm-dim); font-size: .82rem; margin-top: 2px; }
+.sm-gh .links { display:flex; flex-wrap:wrap; gap: 8px; margin-top: 10px; }
+.sm-gh .links a { font-size: .8rem; color: #fff !important; text-decoration: none; padding: 5px 12px; border-radius: 999px;
+  border: 1px solid var(--sm-line); background: var(--sm-glass); transition: background .2s, transform .2s; }
+.sm-gh .links a:hover { background: rgba(167,139,250,.25); transform: translateY(-2px); }
+.sm-gh .links a:first-child { background: #fff; color: #0b0722 !important; border-color: #fff; }
+
 /* ---------- auth page ---------- */
 .sm-auth { position: relative; overflow: hidden; border-radius: 30px; padding: 46px 44px; min-height: 520px;
   background: linear-gradient(150deg, rgba(124,58,237,.42), rgba(12,8,40,.7) 60%);
@@ -323,6 +339,13 @@ def prediction_card(rank: int, p: dict) -> str:
 
 def predictions(preds: list[dict]) -> str:
     return '<div class="sm-rank">' + "".join(prediction_card(i, p) for i, p in enumerate(preds, 1)) + "</div>"
+
+
+def gh_card(state: str, title: str, text: str, links: list[tuple[str, str]]) -> str:
+    """state: ok | sync | err | off. Links open GitHub in a new tab."""
+    ls = "".join(f'<a href="{esc(u)}" target="_blank" rel="noopener">{esc(t)} ↗</a>' for t, u in links)
+    return (f'<div class="sm-gh {state}"><span class="dot"></span><div><b>{esc(title)}</b>'
+            f'<div class="d">{esc(text)}</div><div class="links">{ls}</div></div></div>')
 
 
 def empty(icon: str, title: str, text: str) -> str:

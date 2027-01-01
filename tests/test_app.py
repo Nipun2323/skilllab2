@@ -109,3 +109,22 @@ def test_miheer_top_two_places():
 def test_tests_do_not_touch_real_db(client):
     from webapp import db
     assert "instance" not in str(db.DB_PATH)
+
+
+def test_stale_sample_history_is_reloaded(client, tmp_path, monkeypatch):
+    """A database kept across redeploys must pick up a changed miheer_sample_visits.csv."""
+    from collections import Counter
+    from webapp import db, seed
+    from nextloc.locations import LOCATIONS
+    conn = db.connect()
+    uid = db.get_user(conn, "miheer")["id"]
+    # simulate the old routine still in the DB, plus one real check-in that must survive
+    conn.execute("UPDATE visits SET location_id = 0 WHERE user_id = ? AND source = 'sample'", (uid,))
+    conn.execute("UPDATE meta SET value = 'old' WHERE key = 'miheer_sample'")
+    db.check_in(conn, uid, 5, "2027-01-01 10:00:00", "typed")
+    conn.commit()
+    seed.seed()
+    rows = conn.execute("SELECT location_id, source FROM visits WHERE user_id = ?", (uid,)).fetchall()
+    top2 = {LOCATIONS[i].name for i, _ in Counter(r["location_id"] for r in rows).most_common(2)}
+    assert top2 == {"Vidyapeetha Circle", "BMS College of Engineering (BMSCE)"}
+    assert sum(r["source"] == "typed" for r in rows) == 1

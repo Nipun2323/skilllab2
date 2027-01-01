@@ -57,6 +57,8 @@ class SyncStatus:
     last_error: str | None = None
     pending: int = 0
     written: int = 0
+    last_commit_url: str | None = None   # link to the latest data commit on GitHub
+    last_file: str | None = None         # file the latest commit changed
     log: list[str] = field(default_factory=list)
 
 
@@ -94,6 +96,13 @@ class GitHubStore:
     @property
     def web_url(self) -> str:
         return f"https://github.com/{self.repo}/tree/{self.branch}/{DATA_DIR}"
+
+    def file_url(self, kind: str) -> str:
+        return f"https://github.com/{self.repo}/blob/{self.branch}/{DATA_DIR}/{FILES[kind][0]}"
+
+    @property
+    def commits_url(self) -> str:
+        return f"https://github.com/{self.repo}/commits/{self.branch}/{DATA_DIR}"
 
     def append(self, kind: str, row: dict) -> None:
         """Queue a row for the given file. Returns immediately; a background thread commits it."""
@@ -156,6 +165,8 @@ class GitHubStore:
                 body["sha"] = sha
             r = self.s.put(f"{API}/repos/{self.repo}/contents/{DATA_DIR}/{name}", json=body, timeout=30)
             if r.status_code in (200, 201):
+                self.status.last_commit_url = (r.json().get("commit") or {}).get("html_url")
+                self.status.last_file = name
                 return
             if r.status_code in (409, 422) and attempt < 3:  # someone else wrote first: re-read and retry
                 time.sleep(1 + attempt)
