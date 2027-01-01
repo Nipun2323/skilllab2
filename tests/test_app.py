@@ -103,7 +103,7 @@ def test_miheer_top_two_places():
     import pandas as pd
     v = pd.read_csv(L.__file__.replace("nextloc/locations.py", "data/miheer_sample_visits.csv"))
     top2 = [L.LOCATIONS[i].name for i in v["location_id"].value_counts().index[:2]]
-    assert set(top2) == {"BMS College of Engineering (BMSCE)", "Vidyapeetha Circle"}
+    assert top2 == ["BMS College of Engineering (BMSCE)", "Vidyapeetha Circle"]  # in that order
 
 
 def test_tests_do_not_touch_real_db(client):
@@ -126,5 +126,5 @@ def test_stale_sample_history_is_reloaded(client, tmp_path, monkeypatch):
     seed.seed()
     rows = conn.execute("SELECT location_id, source FROM visits WHERE user_id = ?", (uid,)).fetchall()
     top2 = {LOCATIONS[i].name for i, _ in Counter(r["location_id"] for r in rows).most_common(2)}
-    assert top2 == {"Vidyapeetha Circle", "BMS College of Engineering (BMSCE)"}
+    assert top2 == {"BMS College of Engineering (BMSCE)", "Vidyapeetha Circle"}
     assert sum(r["source"] == "typed" for r in rows) == 1

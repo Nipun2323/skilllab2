@@ -15,6 +15,7 @@ Layers (toggle with the control in the top-right corner):
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 
 import folium
@@ -46,6 +47,7 @@ _CSS = """
         box-shadow: 0 2px 8px rgba(0,0,0,.18); font: 600 12.5px system-ui, -apple-system, Segoe UI, sans-serif;
         color: #111827; }
   .leaflet-tooltip.ns-label:before { display: none; }
+  .leaflet-tooltip.ns-top { background: """ + VISITED_COLOR + """; color: #fff; font-weight: 700; }
   .leaflet-control-layers { border-radius: 10px !important; border: 0 !important;
         box-shadow: 0 2px 10px rgba(0,0,0,.18) !important; font: 13px system-ui, sans-serif; }
   .ns-legend { background: #fff; padding: 10px 12px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.18);
@@ -58,14 +60,88 @@ _CSS = """
 <div class="ns-legend" style="position:absolute; bottom:26px; left:12px; z-index:9999;">
   <div><i style="background:""" + YOU_COLOR + """"></i>You are here</div>
   <div><i style="background:#8b5cf6"></i><i style="background:#ec4899"></i><i style="background:#06b6d4"></i>Predicted 1 · 2 · 3</div>
-  <div><i style="background:""" + VISITED_COLOR + """;opacity:.55"></i>Visited (size = visits)</div>
+  <div><i style="background:""" + VISITED_COLOR + """;opacity:.55"></i>Visited (size = visits, ★ = most visited)</div>
 </div>
 {% endmacro %}
 """
 
 
-def _label(text: str, direction: str = "right", offset=(12, 0)) -> folium.Tooltip:
-    return folium.Tooltip(text, permanent=True, direction=direction, offset=offset, class_name="ns-label")
+# Leaflet positions a left/top label using the label's width, measured when it is created. Inside the
+# Streamlit iframe that can happen before leaflet.css and the font are applied (width ~ the whole map),
+# which throws those labels far to the side. Re-measure once everything has loaded, and on resize.
+_RELAYOUT = """
+{% macro script(this, kwargs) %}
+(function () {
+  var map = {{ this._parent.get_name() }};
+  function relayout() {
+    map.eachLayer(function (l) {
+      var t = l.getTooltip && l.getTooltip();
+      if (t && t.options.permanent && map.hasLayer(t)) { t.update(); }
+    });
+  }
+  map.whenReady(function () { setTimeout(relayout, 0); });
+  window.addEventListener('load', relayout);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(relayout); }
+  [250, 800, 2000].forEach(function (ms) { setTimeout(relayout, ms); });
+  map.on('resize overlayadd', relayout);
+})();
+{% endmacro %}
+"""
+
+
+def _label(text: str, direction: str = "right", offset=(12, 0), cls: str = "ns-label") -> folium.Tooltip:
+    return folium.Tooltip(text, permanent=True, direction=direction, offset=offset, class_name=cls)
+
+
+def short_name(name: str) -> str:
+    """'BMS College of Engineering (BMSCE)' -> 'BMSCE'; other names unchanged."""
+    m = re.search(r"\(([A-Z]{2,})\)", name)
+    return m.group(1) if m else name
+
+
+TOP_LABELS = 3  # most visited places that always show their name on the map
+
+
+def _px(lat: float, lng: float, z: int) -> tuple[float, float]:
+    """Web-Mercator pixel position at zoom z."""
+    n = 256 * 2 ** z
+    y = math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
+    return n * (lng + 180) / 360, n * (1 - y / math.pi) / 2
+
+
+def place_labels(labels: list[dict], z: int) -> None:
+    """Greedy label placement in priority order. Each label tries its preferred side, the opposite side,
+    the same sides nudged up/down by half a label, then above/below; it takes the first spot that overlaps
+    no label placed before it, or else the spot with the least overlap. Adds the tooltip to each marker."""
+    placed: list[tuple[float, float, float, float]] = []
+    opposite = {"right": "left", "left": "right", "top": "bottom", "bottom": "top"}
+
+    def overlap(b) -> float:
+        return sum(max(0.0, min(b[2], o[2]) - max(b[0], o[0])) * max(0.0, min(b[3], o[3]) - max(b[1], o[1]))
+                   for o in placed)
+
+    for lab in labels:
+        x, y = _px(lab["lat"], lab["lng"], z)
+        w, h, g = 7.0 * len(lab["text"]) + 20, 24, lab["r"] + 5
+        first, second = lab["dir"], opposite[lab["dir"]]
+        sides = [first, second] + [d for d in ("right", "left", "top", "bottom") if d not in (first, second)]
+        cands = []  # (direction, (dx, dy) offset of the label's anchor, box)
+        for nudge in (0, h * 0.6, -h * 0.6, h * 1.1, -h * 1.1):
+            for d in sides:
+                if d in ("right", "left"):
+                    dx, dy = (g if d == "right" else -g), nudge
+                    box = (x + dx, y + dy - h / 2, x + dx + w, y + dy + h / 2) if d == "right" else \
+                          (x + dx - w, y + dy - h / 2, x + dx, y + dy + h / 2)
+                else:
+                    dx, dy = nudge * 2, (-g if d == "top" else g)
+                    box = (x + dx - w / 2, y + dy - h, x + dx + w / 2, y + dy) if d == "top" else \
+                          (x + dx - w / 2, y + dy, x + dx + w / 2, y + dy + h)
+                cands.append((d, (round(dx), round(dy)), box))
+        side, offset, box = next((c for c in cands if overlap(c[2]) == 0), None) or \
+            min(cands, key=lambda c: overlap(c[2]))
+        placed.append(box)
+        lab["marker"].add_child(_label(lab["text"], side, offset, lab.get("cls", "ns-label")))
+        lab["side"], lab["offset"] = side, offset
 
 
 def build_map(visits: list[dict], current=None, info: dict | None = None, preds: list[dict] | None = None,
@@ -92,27 +168,46 @@ def build_map(visits: list[dict], current=None, info: dict | None = None, preds:
     folium.TileLayer("OpenStreetMap", name="OpenStreetMap", show=False).add_to(m)
     bounds: list[tuple[float, float]] = []
     focus: list[tuple[float, float]] = []
+    labels: list[dict] = []       # placed once the view is known, in this priority order
+    top_labels: list[dict] = []
 
     if visits:
         counts = Counter(v["location_id"] for v in visits)
         last_seen = {v["location_id"]: v["arrival"] for v in visits}
         top = max(counts.values())
+        ranked = counts.most_common()
+        # Places already labelled as "you" or as a prediction don't get a second label.
+        taken = {current.id} if current is not None else set()
+        taken |= {p.get("id") for p in preds or []} if current is not None else set()
+        top_ids = [lid for lid, _ in ranked[:TOP_LABELS]]
         visited = folium.FeatureGroup(name=f"Visited places ({len(counts)})")
-        for lid, c in counts.most_common():
+        for rank, (lid, c) in reversed(list(enumerate(ranked, 1))):  # biggest drawn last, on top
             loc = LOCATIONS[lid]
-            folium.CircleMarker(
-                (loc.lat, loc.lng), radius=6 + 14 * math.sqrt(c / top), color=VISITED_COLOR, weight=1.5,
-                fill=True, fill_color=VISITED_COLOR, fill_opacity=0.35,
-                tooltip=f"{loc.name}: {c} visit{'s' if c != 1 else ''}",
-                popup=folium.Popup(f"<b>{loc.name}</b><br>{c} visits<br>Last: {str(last_seen[lid])[:16]}",
-                                   max_width=240),
+            is_top = rank <= TOP_LABELS
+            r = 6 + 14 * math.sqrt(c / top)
+            labelled = is_top and lid not in taken
+            mk = folium.CircleMarker(
+                (loc.lat, loc.lng), radius=r, color=VISITED_COLOR,
+                weight=2.5 if is_top else 1.5, fill=True, fill_color=VISITED_COLOR,
+                fill_opacity=0.55 if is_top else 0.3,
+                tooltip=None if labelled else f"{loc.name}: {c} visit{'s' if c != 1 else ''}",
+                popup=folium.Popup(f"<b>{loc.name}</b><br>#{rank} most visited · {c} visits"
+                                   f"<br>Last: {str(last_seen[lid])[:16]}", max_width=240),
             ).add_to(visited)
+            if labelled:
+                # Prefer the side facing away from the most visited *other* top place, so #1 and #2
+                # (often close together, e.g. college and home) point apart.
+                other = LOCATIONS[top_ids[1] if lid == top_ids[0] and len(top_ids) > 1 else top_ids[0]]
+                west = loc.lng < other.lng if other.id != lid else False
+                top_labels.append({"marker": mk, "lat": loc.lat, "lng": loc.lng, "r": r, "rank": rank,
+                                   "text": f"★{rank} {short_name(loc.name)} · {c} visits",
+                                   "dir": "left" if west else "right", "cls": "ns-label ns-top"})
         visited.add_to(m)
-        focus = [(LOCATIONS[lid].lat, LOCATIONS[lid].lng) for lid, _ in counts.most_common(8)]
+        focus = [(LOCATIONS[lid].lat, LOCATIONS[lid].lng) for lid, _ in ranked[:5]]
 
         trail = [LOCATIONS[v["location_id"]] for v in visits[-trail_len:]]
         if len(trail) > 1:
-            fg = folium.FeatureGroup(name=f"Recent trail (last {len(trail)})", show=current is None)
+            fg = folium.FeatureGroup(name=f"Recent trail (last {len(trail)})", show=False)
             folium.PolyLine([(l.lat, l.lng) for l in trail], color=VISITED_COLOR, weight=3, opacity=0.75,
                             dash_array="2 8", line_cap="round").add_to(fg)
             for i, l in enumerate(trail, 1):
@@ -133,12 +228,14 @@ def build_map(visits: list[dict], current=None, info: dict | None = None, preds:
             bounds.append(tuple(gps))
         folium.CircleMarker((current.lat, current.lng), radius=20, stroke=False, fill=True, fill_color=YOU_COLOR,
                             fill_opacity=0.18).add_to(here)  # halo
-        folium.CircleMarker((current.lat, current.lng), radius=9, color="#ffffff", weight=3, fill=True,
-                            fill_color=YOU_COLOR, fill_opacity=1,
-                            tooltip=_label(f"You · {current.name}", "top", (0, -12))).add_to(here)
+        you = folium.CircleMarker((current.lat, current.lng), radius=9, color="#ffffff", weight=3, fill=True,
+                                  fill_color=YOU_COLOR, fill_opacity=1).add_to(here)
+        labels.append({"marker": you, "lat": current.lat, "lng": current.lng, "r": 10, "dir": "top",
+                       "text": f"You · {short_name(current.name)}"})
         bounds.append((current.lat, current.lng))
         here.add_to(m)
 
+    pred_labels: list[dict] = []
     if preds and current is not None:
         fg = folium.FeatureGroup(name="Predicted next (top 3)")
         for i, p in enumerate(reversed(preds)):
@@ -147,12 +244,13 @@ def build_map(visits: list[dict], current=None, info: dict | None = None, preds:
             west = p["lng"] < current.lng  # label on the side facing away from the user
             folium.PolyLine([(current.lat, current.lng), (p["lat"], p["lng"])], color=color, weight=6 - rank,
                             opacity=0.85, dash_array=None if rank == 1 else "8 8", line_cap="round").add_to(fg)
-            folium.CircleMarker((p["lat"], p["lng"]), radius=11 - rank, color="#ffffff", weight=3, fill=True,
-                                fill_color=color, fill_opacity=1,
-                                tooltip=_label(f"{rank}. {p['name']} · {p['probability']:.0%}",
-                                               "left" if west else "right", (-12, 0) if west else (12, 0)),
-                                popup=folium.Popup(f"<b>{rank}. {p['name']}</b><br>{p['probability']:.1%} likely"
-                                                   f"<br>{p['distance_km']} km away", max_width=240)).add_to(fg)
+            mk = folium.CircleMarker((p["lat"], p["lng"]), radius=11 - rank, color="#ffffff", weight=3, fill=True,
+                                     fill_color=color, fill_opacity=1,
+                                     popup=folium.Popup(f"<b>{rank}. {p['name']}</b><br>{p['probability']:.1%} likely"
+                                                        f"<br>{p['distance_km']} km away", max_width=240)).add_to(fg)
+            pred_labels.append({"marker": mk, "lat": p["lat"], "lng": p["lng"], "r": 12 - rank, "rank": rank,
+                                "dir": "left" if west else "right",
+                                "text": f"{rank}. {short_name(p['name'])} · {p['probability']:.0%}"})
             bounds.append((p["lat"], p["lng"]))
         fg.add_to(m)
 
@@ -163,6 +261,10 @@ def build_map(visits: list[dict], current=None, info: dict | None = None, preds:
     m.get_root().add_child(extras)
     m.ns_center, m.ns_zoom = view_for(bounds or focus)
     m.location, m.zoom_start = list(m.ns_center), m.ns_zoom
+    place_labels(labels + sorted(pred_labels, key=lambda l: l["rank"]) + top_labels, m.ns_zoom)
+    fix = MacroElement()
+    fix._template = Template(_RELAYOUT)
+    m.add_child(fix)
     return m
 
 

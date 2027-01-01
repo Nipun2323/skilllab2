@@ -35,3 +35,20 @@ def test_base_layer_priority():
     assert "voyager" in carto_only and "Google Maps" not in carto_only
     none = build_map([]).get_root().render()
     assert "voyager" not in none and "World_Street_Map" in none
+
+
+def test_most_visited_places_are_labelled_on_opposite_sides():
+    from nextloc.locations import BY_NAME
+    b, v = BY_NAME["bms college of engineering (bmsce)"].id, BY_NAME["vidyapeetha circle"].id
+    g = BY_NAME["gandhi bazaar"].id
+    visits = [{"location_id": b, "arrival": "2026-11-01 09:00"}] * 10 + \
+             [{"location_id": v, "arrival": "2026-11-01 18:00"}] * 8 + [{"location_id": g, "arrival": "x"}] * 3
+    html = build_map(visits).get_root().render()
+    assert "★1 BMSCE · 10 visits" in html and "★2 Vidyapeetha Circle · 8 visits" in html
+    # Vidyapeetha Circle lies west of BMSCE, so their labels point away from each other
+    vi = html.index("★2 Vidyapeetha Circle")
+    bi = html.index("★1 BMSCE")
+    assert '"direction": "left"' in html[vi:vi + 300] and '"direction": "right"' in html[bi:bi + 300]
+    # no duplicate label when the place is the user's current location
+    here = build_map(visits, current=BY_NAME["vidyapeetha circle"]).get_root().render()
+    assert "★2 Vidyapeetha Circle" not in here and "You · Vidyapeetha Circle" in here

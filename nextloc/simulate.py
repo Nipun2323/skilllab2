@@ -89,7 +89,8 @@ def random_person(rng, idx: int) -> Person:
 
 def miheer() -> Person:
     """The sample user: a BMSCE student who lives near Vidyapeetha Circle (Banashankari).
-    His two most visited places are home (Vidyapeetha Circle) and college (BMSCE)."""
+    His two most visited places are college (BMSCE) and home (Vidyapeetha Circle): he is at BMSCE
+    twice on most weekdays (he steps out for lunch and comes back) and on most Saturday mornings for labs."""
     n = L.BY_NAME
     return Person(
         user_id="miheer",
@@ -102,10 +103,11 @@ def miheer() -> Person:
         malls=[n["nexus koramangala (forum)"].id, n["mantri square mall"].id],
         evening_days={1, 3},  # Tue, Thu: Gandhi Bazaar with friends after college
         evening_place=n["gandhi bazaar"].id,
-        lunch_out_p=0.2,
+        lunch_out_p=0.7,
         explore_p=0.05,
         weekend_style="social",
-        extra={"sunday_morning": n["lalbagh botanical garden"].id},
+        extra={"sunday_morning": n["lalbagh botanical garden"].id,
+               "saturday_college": (n["bms college of engineering (bmsce)"].id, 0.8)},
     )
 
 
@@ -152,10 +154,13 @@ def _day_plan(p: Person, day: dt.date, rng) -> list[tuple[int, float, float]]:
     else:
         if "sunday_morning" in p.extra and wd == 6 and rng.random() < 0.8:
             plan.append((p.extra["sunday_morning"], 7.0, 9.0))
+        sat_college = "saturday_college" in p.extra and wd == 5 and rng.random() < p.extra["saturday_college"][1]
+        if sat_college:  # Saturday lab, then the usual weekend outings in the afternoon
+            plan.append((p.extra["saturday_college"][0], 9.0, 13.0))
         style = p.weekend_style
         n_trips = {"homebody": rng.choice([0, 1, 1, 2]), "social": rng.choice([1, 2, 2, 3]),
                    "outdoors": rng.choice([1, 2, 2])}[style]
-        hour = 11.0
+        hour = 14.0 if sat_college else 11.0
         for _ in range(int(n_trips)):
             if style == "outdoors":
                 pool = p.leisure * 2 + p.food
