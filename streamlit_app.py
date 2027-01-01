@@ -299,7 +299,6 @@ def predict_page(user):
                        + f" · based on {res['history_visits']} past visits")
             if st.button("ℹ️ Why these places?", key="why"):
                 why_dialog(target, loc, res, when)
-        github_panel()
 
     st.markdown(ui.section("Live map"), unsafe_allow_html=True)
     st.caption("Visited places (bigger = more visits), your position and the predicted next stops. "
@@ -315,43 +314,6 @@ def predict_page(user):
         except ValueError:
             cur, cur_info = None, None
         show_map(visits, cur, cur_info, key="map_pre")
-
-
-@st.fragment(run_every="3s")
-def github_panel():
-    """Shows, live, whether the last location was written to GitHub, with links to the file and the commit."""
-    store = github_store()
-    stt = store.status
-    st.markdown(ui.section("Saved to GitHub", "Every location you add is appended to a CSV in the repo.",
-                           live=store.enabled), unsafe_allow_html=True)
-    if not store.enabled:
-        st.markdown(ui.gh_card("off", "GitHub saving is off",
-                               "Locations are only kept on this server. Add a GITHUB_TOKEN secret to save them "
-                               "to the repo; they will appear in the file below within seconds.",
-                               [("visits.csv (after setup)", store.file_url("visits"))]), unsafe_allow_html=True)
-        with st.expander("How to turn it on (2 minutes)"):
-            st.markdown(
-                "1. On GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained tokens → "
-                "Generate new token**. Repository access: **Only select repositories → skilllab2**. "
-                "Permissions: **Contents → Read and write**.\n"
-                "2. In Streamlit Cloud: your app → **⋮ → Settings → Secrets**, paste "
-                "`GITHUB_TOKEN = \"github_pat_...\"` and save. The app restarts.\n"
-                "3. Add a location here. It shows up in `data/live/visits.csv` on the **live-data** branch.")
-        return
-    links = [("visits.csv", store.file_url("visits")), ("location_events.csv", store.file_url("events")),
-             ("All data commits", store.commits_url)]
-    if stt.pending:
-        st.markdown(ui.gh_card("sync", f"Committing {stt.pending} row(s) to GitHub…",
-                               f"Branch {store.branch} · {store.repo}", links), unsafe_allow_html=True)
-    elif stt.last_error:
-        st.markdown(ui.gh_card("err", "Last save failed", stt.last_error, links), unsafe_allow_html=True)
-    elif stt.last_commit_url:
-        st.markdown(ui.gh_card("ok", f"Saved to GitHub at {stt.last_ok}",
-                               f"{stt.written} row(s) written this session · last file: {stt.last_file}",
-                               [("View this commit", stt.last_commit_url)] + links), unsafe_allow_html=True)
-    else:
-        st.markdown(ui.gh_card("ok", "Connected to GitHub", f"Branch {store.branch} · {store.repo} · "
-                               "add a location and its commit appears here.", links), unsafe_allow_html=True)
 
 
 @st.dialog("Why these places?")
@@ -608,10 +570,7 @@ def main():
                 st.session_state.pop(k, None)
             st.rerun()
         store = github_store()
-        if store.enabled:
-            st.markdown(f"💾 Saving to GitHub · [open live data ↗]({store.web_url})")
-        else:
-            st.caption("💾 Saved on this server only (GitHub saving off)")
+        st.caption("💾 Saving to GitHub" if store.enabled else "💾 Saved on this server only")
     if page == "Predict":
         predict_page(user)
     elif page == "My history":
