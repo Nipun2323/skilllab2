@@ -16,14 +16,23 @@ import requests
 SESSION_URL = "https://tile.googleapis.com/v1/createSession"
 
 
-def api_key() -> str | None:
+def _setting(name: str) -> str | None:
     try:
         import streamlit as st
-        if "GOOGLE_MAPS_API_KEY" in st.secrets:
-            return str(st.secrets["GOOGLE_MAPS_API_KEY"])
+        if name in st.secrets:
+            return str(st.secrets[name])
     except Exception:
         pass
-    return os.environ.get("GOOGLE_MAPS_API_KEY")
+    return os.environ.get(name)
+
+
+def api_key() -> str | None:
+    return _setting("GOOGLE_MAPS_API_KEY")
+
+
+def carto_key() -> str | None:
+    """Free CARTO Basemaps key (carto.com/basemaps/apikey) for the Google-like Voyager style."""
+    return _setting("CARTO_API_KEY")
 
 
 def tiles_url(key: str | None = None) -> tuple[str | None, str | None]:
