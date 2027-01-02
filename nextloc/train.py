@@ -130,6 +130,9 @@ def run(users: int = 300, days: int = 90, seed: int = 42, fast: bool = False) ->
     with open(ARTIFACTS / "metrics.json", "w") as f:
         json.dump(report, f, indent=2)
     print(f"Saved {ARTIFACTS / 'model.joblib'} and metrics.json")
+    from . import export  # readable copies for GitHub: data/training/ and artifacts/model_summary.md
+    export.export(visits, people, args.days)
+    print("Wrote data/training/ and artifacts/model_summary.md")
     return report
 
 

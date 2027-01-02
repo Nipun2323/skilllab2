@@ -1,0 +1,46 @@
+location_id,name,category,area,lat,lng
+0,Koramangala,residential,South-East,12.9352,77.6245
+1,Indiranagar,residential,East,12.9784,77.6408
+2,HSR Layout,residential,South-East,12.9116,77.6474
+3,Whitefield,residential,East,12.9698,77.75
+4,Jayanagar,residential,South,12.925,77.5938
+5,JP Nagar,residential,South,12.9063,77.5857
+6,BTM Layout,residential,South,12.9166,77.6101
+7,Marathahalli,residential,East,12.9569,77.7011
+8,Hebbal,residential,North,13.0358,77.597
+9,Malleshwaram,residential,North-West,13.0031,77.5643
+10,Rajajinagar,residential,West,12.991,77.5525
+11,Yelahanka,residential,North,13.1007,77.5963
+12,Bellandur,residential,South-East,12.926,77.6762
+13,Banashankari,residential,South-West,12.9255,77.5468
+14,Electronic City,tech_park,South,12.8452,77.6602
+15,Manyata Tech Park,tech_park,North,13.0475,77.6203
+16,Embassy Tech Village (ORR),tech_park,South-East,12.933,77.6907
+17,Bagmane Tech Park,tech_park,East,12.9806,77.6617
+18,ITPL Whitefield,tech_park,East,12.9857,77.7364
+19,Wipro Sarjapur Road,tech_park,South-East,12.9121,77.6846
+20,MG Road,commercial,Central,12.9756,77.6066
+21,Brigade Road,commercial,Central,12.9719,77.607
+22,Commercial Street,commercial,Central,12.9822,77.6083
+23,UB City,commercial,Central,12.9716,77.596
+24,Phoenix Marketcity,mall,East,12.9975,77.6964
+25,Orion Mall,mall,West,13.0111,77.555
+26,Nexus Koramangala (Forum),mall,South-East,12.9346,77.6113
+27,Mantri Square Mall,mall,North-West,12.9917,77.5706
+28,Church Street,food,Central,12.9754,77.605
+29,VV Puram Food Street,food,South,12.9487,77.5738
+30,Indiranagar 100ft Road,food,East,12.9719,77.6412
+31,Koramangala 5th Block,food,South-East,12.9345,77.619
+32,Cubbon Park,leisure,Central,12.9763,77.5929
+33,Lalbagh Botanical Garden,leisure,South,12.9507,77.5848
+34,Bangalore Palace,leisure,North,12.9988,77.5921
+35,M. Chinnaswamy Stadium,leisure,Central,12.9788,77.5996
+36,Christ University,education,South-East,12.9343,77.606
+37,IISc Bangalore,education,North,13.0219,77.5671
+38,Kempegowda International Airport,transit,North,13.1986,77.7066
+39,KSR Bengaluru City Station (Majestic),transit,Central,12.9781,77.5695
+40,Manipal Hospital (Old Airport Rd),health,East,12.9583,77.6487
+41,ISKCON Temple Rajajinagar,worship,West,13.0098,77.5511
+42,BMS College of Engineering (BMSCE),education,South,12.9412,77.5655
+43,Vidyapeetha Circle,residential,South,12.9355,77.5605
+44,Gandhi Bazaar,food,South,12.9447,77.5716
