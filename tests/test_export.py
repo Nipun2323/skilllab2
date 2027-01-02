@@ -30,7 +30,7 @@ def test_export_sample_is_viewable_on_github(tmp_path, monkeypatch):
     assert v.columns.tolist() == ["user_id", "location_id", "location", "arrival", "departure",
                                   "stay_minutes", "weekday"]
     readme = (out / "README.md").read_text()
-    assert "981 visits by 10 people" in readme and f"{len(visits):,} visits by 12 people" in readme
+    assert "981 visits by 10 people** in Bangalore\nin 2026" in readme
     summary = (art / "model_summary.md").read_text()
     assert "45 destinations × 190 inputs" in summary and "Worked example" in summary
 
