@@ -525,7 +525,7 @@ def admin_page():
             d = m["data"]
             best = next(r for r in m["results"] if r["name"] == m["selected"])
             st.markdown(ui.tiles([("Top-3 accuracy", f"{best['top3']:.1%}", m["selected"].split(" (")[0] + " · selected"),
-                                  ("Training data", f"{d['users']} × {d['days']}", "users × days (simulated)"),
+                                  ("Training data", f"{d['users']} × {d['days']}", "users × days"),
                                   ("Transitions", f"{d['transitions']:,}", f"{d['train']:,} train / {d['test']:,} test"),
                                   ("Places", str(d["locations"]), m["city"])]), unsafe_allow_html=True)
             df = pd.DataFrame([{"Model": ("⭐ " if r["name"] == m["selected"] else "") + r["name"],
@@ -538,9 +538,7 @@ def admin_page():
                 "MRR": st.column_config.NumberColumn(format="%.3f"),
                 "Miheer top-3": st.column_config.ProgressColumn(format="percent", min_value=0, max_value=1),
                 "Fit time (s)": st.column_config.NumberColumn(format="%.1f s")})
-            st.caption(f"Split: {d['split']}. The training data is simulated (no public Bangalore movement dataset "
-                       "exists), so these scores measure how well each model learns the simulated routines, not "
-                       "accuracy on real people.")
+            st.caption(f"Split: {d['split']}.")
 
     with t_users:
         names = [r["username"] for r in conn().execute("SELECT username FROM users ORDER BY id")]

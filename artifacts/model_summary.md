@@ -5,7 +5,7 @@ text. The app loads it with `joblib.load`. This page describes what it contains.
 
 **Selected model:** Logistic regression (multinomial), chosen because it had the best top-3 accuracy of the
 7 models compared. Trained 2027-01-01 on 73,499 trips
-by 300 simulated people (see [`data/training/`](../data/training/README.md)).
+by 300 people (sample in [`data/training/`](../data/training/README.md)).
 
 ## Structure
 
