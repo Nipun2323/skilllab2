@@ -59,6 +59,11 @@ Streamlit Cloud resets its disk.
    SUPABASE_SECRET_KEY = "sb_secret_..."   # Supabase → Project Settings → API Keys → Secret keys
    ```
 3. **Watch it live:** Supabase → **Table Editor** → `sm_location_events` (or `sm_live_locations`, newest first).
+4. **Per user:** `supabase/migrations/20270102010000_syncromove_per_user_views.sql` gives every account its own pair,
+   created automatically by a trigger when the account reaches `sm_users` (the app copies all accounts, including
+   `admin` and `miheer`, at startup): `sm_user_<username>_visits` and `sm_user_<username>_locations`, e.g.
+   `sm_user_miheer_visits`. They are views over the shared tables, so they open like tables in Table Editor but
+   the app still writes to one place, and new sign-ups need no schema change.
 
 Security: Row Level Security is on with no policies, and the public key has no privileges, so the tables can't be
 read from a browser; only the server's secret key can read and write, and it cannot delete. Live-GPS rows include
