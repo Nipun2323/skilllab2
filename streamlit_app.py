@@ -79,6 +79,11 @@ def ensure_db(path: str) -> int:  # keyed on the DB path
                 n += ghsync.restore_into_db(s, c)
             except Exception as e:  # a broken mirror must not stop the app
                 s.status.last_error = f"restore failed: {e}"
+        # Make sure every account (including the seeded admin and Miheer) exists in the mirrors, so
+        # Supabase creates its per-user views. Existing rows are ignored, so this is safe on every start.
+        for u in c.execute("SELECT username, full_name, role, password_hash, created_at FROM users"):
+            for s in stores():
+                s.append("users", dict(u))
         return n
     finally:
         c.close()
@@ -233,12 +238,11 @@ def predict_page(user):
     rows, counts = user_stats(target["id"])
     top = [LOCATIONS[i].name for i, _ in counts.most_common(2)]
     me = target["id"] == user["id"]
-    st.markdown(ui.hero(f"Hi {user['full_name'].split()[0]}, where to next?" if me
-                        else f"Where will {target['full_name']} go next?",
+    st.markdown(ui.hero(f"Where would {target['username']} go next?",
                         "Tell Syncromove where you are. It ranks the three places you're most likely to head to next.",
                         [f"🧠 {load_predictor().model_name}", f"📍 {len(rows)} visits", f"🗺️ {len(counts)} places"]
                         + ([f"⭐ Most visited: {', '.join(top)}"] if top else []),
-                        accent="where to next?" if me else "go next?"), unsafe_allow_html=True)
+                        accent="go next?"), unsafe_allow_html=True)
     if len(rows) < 5:
         st.info("Little history so far, so predictions lean on what people in Bangalore usually do. "
                 "Check in at the places you visit and they'll become personal.")

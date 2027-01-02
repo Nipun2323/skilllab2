@@ -28,7 +28,7 @@ def test_miheer_predicts_and_checks_in(app):
     assert not app.exception
     _login(app, "miheer", "Miheer@123")
     assert not app.exception, app.exception
-    assert "Hi Miheer, <span>where to next?</span>" in _html(app)
+    assert "Where would miheer <span>go next?</span>" in _html(app)
     next(s for s in app.selectbox if s.label == "Location").set_value("Vidyapeetha Circle")
     next(r for r in app.radio if r.label == "Predict for").set_value("Pick a day & time")
     app.run()
