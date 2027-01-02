@@ -27,7 +27,7 @@ from mapview import build_map
 from nextloc.locations import LOCATIONS
 from nextloc.predictor import Predictor
 from nextloc.service import now_ist, predict_for_user, resolve_location
-from webapp import db, ghsync, seed
+from webapp import db, ghsync, seed, supasync
 
 st.set_page_config(page_title="Syncromove", page_icon="🌌", layout="wide")
 st.markdown(ui.CSS, unsafe_allow_html=True)
@@ -54,11 +54,32 @@ def github_store() -> ghsync.GitHubStore:
 
 
 @st.cache_resource
+def supabase_store() -> supasync.SupabaseStore:
+    return supasync.SupabaseStore()
+
+
+def stores():
+    """Everywhere data is mirrored to (each is a no-op unless its secrets are set)."""
+    return [supabase_store(), github_store()]
+
+
+def sync(kind: str, row: dict) -> None:
+    for s in stores():
+        s.append(kind, row)
+
+
+@st.cache_resource
 def ensure_db(path: str) -> int:  # keyed on the DB path
     seed.seed()  # idempotent: creates admin + Miheer only if missing
     c = db.connect()
     try:
-        return ghsync.restore_into_db(github_store(), c)
+        n = 0
+        for s in stores():  # reload accounts and visits after a restart
+            try:
+                n += ghsync.restore_into_db(s, c)
+            except Exception as e:  # a broken mirror must not stop the app
+                s.status.last_error = f"restore failed: {e}"
+        return n
     finally:
         c.close()
 
@@ -99,8 +120,8 @@ def show_map(visits, current=None, info=None, preds=None, key="map", height=520)
 def save_checkin(user, loc, source: str) -> None:
     when = now_ist().isoformat(sep=" ")
     db.check_in(conn(), user["id"], loc.id, when, source)
-    github_store().append("visits", {"username": user["username"], "location_id": loc.id, "location": loc.name,
-                                     "lat": loc.lat, "lng": loc.lng, "arrival": when, "source": source})
+    sync("visits", {"username": user["username"], "location_id": loc.id, "location": loc.name,
+                    "lat": loc.lat, "lng": loc.lng, "arrival": when, "source": source})
 
 
 # ---------------------------------------------------------------- auth
@@ -158,8 +179,8 @@ def auth_page():
                     else:
                         uid = db.create_user(conn(), username, name, password, "user")
                         u = db.get_user_by_id(conn(), uid)
-                        github_store().append("users", {k: u[k] for k in
-                                                        ("username", "full_name", "role", "password_hash", "created_at")})
+                        sync("users", {k: u[k] for k in
+                                       ("username", "full_name", "role", "password_hash", "created_at")})
                         st.session_state.uid = uid
                         st.session_state.page = "Predict"
                         st.rerun()
@@ -265,18 +286,23 @@ def predict_page(user):
             conn().execute("INSERT INTO predictions (user_id, location_id, input_mode, predicted) VALUES (?,?,?,?)",
                            (target["id"], loc.id, info["mode"], json.dumps([p["id"] for p in preds])))
             conn().commit()
+            gps_pt = info.get("gps") or (None, None)
             event = {"time": now_ist().isoformat(sep=" "), "username": target["username"],
                      "input": "live GPS" if info["mode"] == "gps" else "typed", "location": loc.name,
+                     "location_id": loc.id, "lat": loc.lat, "lng": loc.lng,
+                     # raw GPS goes to Supabase (private); the GitHub CSV ignores these columns
+                     "gps_lat": gps_pt[0], "gps_lng": gps_pt[1], "gps_accuracy_m": info.get("accuracy"),
                      "snapped_km": info.get("snapped_km", "")}
             for i, p in enumerate(preds, 1):
                 event[f"pred_{i}"], event[f"p_{i}"] = p["name"], round(p["probability"], 4)
-            github_store().append("events", event)
+            sync("events", event)
             if save:  # after predicting, so the prediction uses the history *before* this check-in
                 save_checkin(user, loc, "live GPS" if info["mode"] == "gps" else "typed")
             st.session_state.last_result = (loc, info, res, when, target["id"])
             st.toast(f"Top pick: **{preds[0]['name']}** ({preds[0]['probability']:.0%})", icon="🔮")
             if save:
-                st.toast(f"Saved: you're at {loc.name}" + (" · syncing to GitHub" if github_store().enabled else ""),
+                live = [n for n, st_ in (("Supabase", supabase_store()), ("GitHub", github_store())) if st_.enabled]
+                st.toast(f"Saved: you're at {loc.name}" + (f" · syncing to {' and '.join(live)}" if live else ""),
                          icon="📍")
         except ValueError as e:
             left.error(str(e))
@@ -518,6 +544,22 @@ def admin_page():
         history_view(db.get_user(conn(), who), f"admin_{who}")
 
     with t_data:
+        sb = supabase_store()
+        st.markdown(ui.section("Live database (Supabase)"), unsafe_allow_html=True)
+        if sb.enabled:
+            st.success(f"Connected to Supabase project **{sb.project_ref}**. Every check-in and every location "
+                       f"entered is written to `sm_visits` and `sm_location_events` within a second.")
+            st.link_button("Open the tables in Supabase ↗", sb.web_url)
+            st.caption(f"{sb.status.written} row(s) sent since the app started"
+                       + (f" · last at {sb.status.last_ok}" if sb.status.last_ok else "")
+                       + (f" · {sb.status.pending} waiting" if sb.status.pending else ""))
+            if sb.status.last_error:
+                st.error(f"Last error: {sb.status.last_error}")
+        else:
+            st.warning(sb.status.reason)
+            st.markdown("Apply `supabase/migrations/` to your Supabase project (the GitHub integration does it on merge to main), then add `SUPABASE_URL` and "
+                        "`SUPABASE_SECRET_KEY` in Streamlit Cloud → your app → **Settings → Secrets**. "
+                        "See the README.")
         st.markdown(ui.section("Data saved to GitHub"), unsafe_allow_html=True)
         if store.enabled:
             st.success(f"Saving to **{store.repo}**, branch **{store.branch}**, folder `data/live/`.")
@@ -570,7 +612,8 @@ def main():
                 st.session_state.pop(k, None)
             st.rerun()
         store = github_store()
-        st.caption("💾 Saving to GitHub" if store.enabled else "💾 Saved on this server only")
+        live = [n for n, st_ in (("Supabase", supabase_store()), ("GitHub", store)) if st_.enabled]
+        st.caption(f"💾 Saving to {' and '.join(live)}" if live else "💾 Saved on this server only")
     if page == "Predict":
         predict_page(user)
     elif page == "My history":
